@@ -64,6 +64,29 @@
 #ifndef __AC_INT_H
 #define __AC_INT_H
 
+#if defined(__CUDACC__)
+  #ifndef EM_DEV
+  #define EM_DEV __device__
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM __device__ inline const
+  #endif
+  #ifndef HD
+  #define HD __host__ __device__
+  #endif
+#else
+  #ifndef EM_DEV
+  #define EM_DEV
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM inline constexpr
+  #endif
+  #ifndef HD
+  #define HD
+  #endif
+#endif
+
+
 #define AC_VERSION 4
 #define AC_VERSION_MINOR 4
 
@@ -157,15 +180,16 @@ namespace ac_private {
   // PRIVATE FUNCTIONS in namespace: for implementing ac_int/ac_fixed
 
 #ifndef __SYNTHESIS__
-  inline double mgc_floor(double d) { return floor(d); }
+  HD inline double mgc_floor(double d) { return floor(d); }
 #else
-  inline double mgc_floor(double d) { return 0.0; }
+  HD inline double mgc_floor(double d) { return 0.0; }
 #endif
 
   #define AC_ASSERT(cond, msg) ac_private::ac_assert(cond, __FILE__, __LINE__, msg)
-  inline void ac_assert(bool condition, const char *file=0, int line=0, const char *msg=0) {
+  HD inline void ac_assert(bool condition, const char *file=0, int line=0, const char *msg=0) {
   #ifndef __SYNTHESIS__
     #ifndef AC_USER_DEFINED_ASSERT
+    #if !defined(__CUDA_ARCH__)
     if(!condition) {
       std::cerr << "Assert";
       if(file)
@@ -175,6 +199,11 @@ namespace ac_private {
       std::cerr << std::endl;
       assert(0);
     }
+    #else
+    if(!condition) {
+      assert(0);
+    }
+    #endif
     #else
     AC_USER_DEFINED_ASSERT(condition, file, line, msg);
     #endif
@@ -202,7 +231,7 @@ namespace ac_private {
   };
 
   template<int N>
-  inline double ldexpr32(double d) {
+  HD inline double ldexpr32(double d) {
     double d2 = d;
     if(N < 0)
       for(int i=0; i < -N; i++)
@@ -212,62 +241,62 @@ namespace ac_private {
         d2 *= (Ulong) 1 << 32;
     return d2;
   }
-  template<> inline double ldexpr32<0>(double d) { return d; }
-  template<> inline double ldexpr32<1>(double d) { return d * ((Ulong) 1 << 32); }
-  template<> inline double ldexpr32<-1>(double d) { return d / ((Ulong) 1 << 32); }
-  template<> inline double ldexpr32<2>(double d) { return (d * ((Ulong) 1 << 32)) * ((Ulong) 1 << 32); }
-  template<> inline double ldexpr32<-2>(double d) { return (d / ((Ulong) 1 << 32)) / ((Ulong) 1 << 32); }
+  template<> HD inline double ldexpr32<0>(double d) { return d; }
+  template<> HD inline double ldexpr32<1>(double d) { return d * ((Ulong) 1 << 32); }
+  template<> HD inline double ldexpr32<-1>(double d) { return d / ((Ulong) 1 << 32); }
+  template<> HD inline double ldexpr32<2>(double d) { return (d * ((Ulong) 1 << 32)) * ((Ulong) 1 << 32); }
+  template<> HD inline double ldexpr32<-2>(double d) { return (d / ((Ulong) 1 << 32)) / ((Ulong) 1 << 32); }
 
   template<int N>
-  inline double ldexpr(double d) {
+  HD inline double ldexpr(double d) {
     return ldexpr32<N/32>( N < 0 ? d/( (unsigned) 1 << (-N & 31)) : d * ( (unsigned) 1 << (N & 31)));
   }
 
   template<int N>
-  inline void iv_copy(const int *op, int *r) {
+  HD inline void iv_copy(const int *op, int *r) {
     for(int i=0; i < N; i++)
       r[i] = op[i];
   }
-  template<> inline void iv_copy<1>(const int *op, int *r) {
+  template<> HD inline void iv_copy<1>(const int *op, int *r) {
     r[0] = op[0];
   }
-  template<> inline void iv_copy<2>(const int *op, int *r) {
+  template<> HD inline void iv_copy<2>(const int *op, int *r) {
     r[0] = op[0];
     r[1] = op[1];
   }
 
   template<int N>
-  inline bool iv_equal_zero(const int *op){
+  HD inline bool iv_equal_zero(const int *op){
     for(int i=0; i < N; i++)
       if(op[i])
         return false;
     return true;
   }
-  template<> inline bool iv_equal_zero<0>(const int * /*op*/) { return true; }
-  template<> inline bool iv_equal_zero<1>(const int *op) {
+  template<> HD inline bool iv_equal_zero<0>(const int * /*op*/) { return true; }
+  template<> HD inline bool iv_equal_zero<1>(const int *op) {
     return !op[0];
   }
-  template<> inline bool iv_equal_zero<2>(const int *op) {
+  template<> HD inline bool iv_equal_zero<2>(const int *op) {
     return !(op[0] || op[1]);
   }
 
   template<int N>
-  inline bool iv_equal_ones(const int *op){
+  HD inline bool iv_equal_ones(const int *op){
     for(int i=0; i < N; i++)
       if(~op[i])
         return false;
     return true;
   }
-  template<> inline bool iv_equal_ones<0>(const int * /*op*/) { return true; }
-  template<> inline bool iv_equal_ones<1>(const int *op) {
+  template<> HD inline bool iv_equal_ones<0>(const int * /*op*/) { return true; }
+  template<> HD inline bool iv_equal_ones<1>(const int *op) {
     return !~op[0];
   }
-  template<> inline bool iv_equal_ones<2>(const int *op) {
+  template<> HD inline bool iv_equal_ones<2>(const int *op) {
     return !(~op[0] || ~op[1]);
   }
 
   template<int N1, int N2>
-  inline bool iv_equal(const int *op1, const int *op2){
+  HD inline bool iv_equal(const int *op1, const int *op2){
     const int M1 = AC_MAX(N1,N2);
     const int M2 = AC_MIN(N1,N2);
     const int *OP1 = N1 >= N2 ? op1 : op2;
@@ -281,64 +310,64 @@ namespace ac_private {
         return false;
     return true;
   }
-  template<> inline bool iv_equal<1,1>(const int *op1, const int *op2) {
+  template<> HD inline bool iv_equal<1,1>(const int *op1, const int *op2) {
     return op1[0] == op2[0];
   }
 
   template<int B, int N>
-  inline bool iv_equal_ones_from(const int *op){
+  HD inline bool iv_equal_ones_from(const int *op){
     if((B >= 32*N && op[N-1] >= 0) || (B&31 && ~(op[B/32] >> (B&31))))
       return false;
     return iv_equal_ones<N-(B+31)/32>(&op[(B+31)/32]);
   }
-  template<> inline bool  iv_equal_ones_from<0,1>(const int *op){
+  template<> HD inline bool  iv_equal_ones_from<0,1>(const int *op){
     return iv_equal_ones<1>(op);
   }
-  template<> inline bool  iv_equal_ones_from<0,2>(const int *op){
+  template<> HD inline bool  iv_equal_ones_from<0,2>(const int *op){
     return iv_equal_ones<2>(op);
   }
 
   template<int B, int N>
-  inline bool iv_equal_zeros_from(const int *op){
+  HD inline bool iv_equal_zeros_from(const int *op){
     if((B >= 32*N && op[N-1] < 0) || (B&31 && (op[B/32] >> (B&31))))
       return false;
     return iv_equal_zero<N-(B+31)/32>(&op[(B+31)/32]);
   }
-  template<> inline bool  iv_equal_zeros_from<0,1>(const int *op){
+  template<> HD inline bool  iv_equal_zeros_from<0,1>(const int *op){
     return iv_equal_zero<1>(op);
   }
-  template<> inline bool  iv_equal_zeros_from<0,2>(const int *op){
+  template<> HD inline bool  iv_equal_zeros_from<0,2>(const int *op){
     return iv_equal_zero<2>(op);
   }
 
   template<int B, int N>
-  inline bool iv_equal_ones_to(const int *op){
+  HD inline bool iv_equal_ones_to(const int *op){
     if((B >= 32*N && op[N-1] >= 0) || (B&31 && ~(op[B/32] | (all_ones << (B&31)))))
       return false;
     return iv_equal_ones<B/32>(op);
   }
-  template<> inline bool  iv_equal_ones_to<0,1>(const int *op){
+  template<> HD inline bool  iv_equal_ones_to<0,1>(const int *op){
     return iv_equal_ones<1>(op);
   }
-  template<> inline bool  iv_equal_ones_to<0,2>(const int *op){
+  template<> HD inline bool  iv_equal_ones_to<0,2>(const int *op){
     return iv_equal_ones<2>(op);
   }
 
   template<int B, int N>
-  inline bool iv_equal_zeros_to(const int *op){
+  HD inline bool iv_equal_zeros_to(const int *op){
     if((B >= 32*N && op[N-1] < 0) || (B&31 && (op[B/32] & ~(all_ones << (B&31)))))
       return false;
     return iv_equal_zero<B/32>(op);
   }
-  template<> inline bool  iv_equal_zeros_to<0,1>(const int *op){
+  template<> HD inline bool  iv_equal_zeros_to<0,1>(const int *op){
     return iv_equal_zero<1>(op);
   }
-  template<> inline bool  iv_equal_zeros_to<0,2>(const int *op){
+  template<> HD inline bool  iv_equal_zeros_to<0,2>(const int *op){
     return iv_equal_zero<2>(op);
   }
 
   template<int N1, int N2, bool greater>
-  inline bool iv_compare(const int *op1, const int *op2){
+  HD inline bool iv_compare(const int *op1, const int *op2){
     const int M1 = AC_MAX(N1,N2);
     const int M2 = AC_MIN(N1,N2);
     const int *OP1 = N1 >= N2 ? op1 : op2;
@@ -358,84 +387,84 @@ namespace ac_private {
     }
     return false;
   }
-  template<> inline bool iv_compare<1,1,true>(const int *op1, const int *op2) {
+  template<> HD inline bool iv_compare<1,1,true>(const int *op1, const int *op2) {
     return op1[0] > op2[0];
   }
-  template<> inline bool iv_compare<1,1,false>(const int *op1, const int *op2) {
+  template<> HD inline bool iv_compare<1,1,false>(const int *op1, const int *op2) {
     return op1[0] < op2[0];
   }
 
   template<int N>
-  inline void iv_extend(int *r, int ext) {
+  HD inline void iv_extend(int *r, int ext) {
     for(int i=0; i < N; i++)
       r[i] = ext;
   }
-  template<> inline void iv_extend<-2>(int * /*r*/, int /*ext*/) { }
-  template<> inline void iv_extend<-1>(int * /*r*/, int /*ext*/) { }
-  template<> inline void iv_extend<0>(int * /*r*/, int /*ext*/) { }
-  template<> inline void iv_extend<1>(int *r, int ext) {
+  template<> HD inline void iv_extend<-2>(int * /*r*/, int /*ext*/) { }
+  template<> HD inline void iv_extend<-1>(int * /*r*/, int /*ext*/) { }
+  template<> HD inline void iv_extend<0>(int * /*r*/, int /*ext*/) { }
+  template<> HD inline void iv_extend<1>(int *r, int ext) {
     r[0] = ext;
   }
-  template<> inline void iv_extend<2>(int *r, int ext) {
+  template<> HD inline void iv_extend<2>(int *r, int ext) {
     r[0] = ext;
     r[1] = ext;
   }
 
   template<int Nr>
-  inline void iv_assign_int64(int *r, Slong l) {
+  HD inline void iv_assign_int64(int *r, Slong l) {
     r[0] = (int) l;
     if(Nr > 1) {
       r[1] = (int) (l >> 32);
       iv_extend<Nr-2>(r+2, (r[1] < 0) ? ~0 : 0);
     }
   }
-  template<> inline void iv_assign_int64<1>(int *r, Slong l) {
+  template<> HD inline void iv_assign_int64<1>(int *r, Slong l) {
     r[0] = (int) l;
   }
-  template<> inline void iv_assign_int64<2>(int *r, Slong l) {
+  template<> HD inline void iv_assign_int64<2>(int *r, Slong l) {
     r[0] = (int) l;
     r[1] = (int) (l >> 32);
   }
 
   template<int Nr>
-  inline void iv_assign_uint64(int *r, Ulong l) {
+  HD inline void iv_assign_uint64(int *r, Ulong l) {
     r[0] = (int) l;
     if(Nr > 1) {
       r[1] = (int) (l >> 32);
       iv_extend<Nr-2>(r+2, 0);
     }
   }
-  template<> inline void iv_assign_uint64<1>(int *r, Ulong l) {
+  template<> HD inline void iv_assign_uint64<1>(int *r, Ulong l) {
     r[0] = (int) l;
   }
-  template<> inline void iv_assign_uint64<2>(int *r, Ulong l) {
+  template<> HD inline void iv_assign_uint64<2>(int *r, Ulong l) {
     r[0] = (int) l;
     r[1] = (int) (l >> 32);
   }
 
-  inline Ulong mult_u_u(int a, int b) {
+  HD inline Ulong mult_u_u(int a, int b) {
     return (Ulong) (unsigned) a * (Ulong) (unsigned) b;
   }
-  inline Slong mult_u_s(int a, int b) {
+  HD inline Slong mult_u_s(int a, int b) {
     return (Ulong) (unsigned) a * (Slong) (signed) b;
   }
-  inline Slong mult_s_u(int a, int b) {
+  HD inline Slong mult_s_u(int a, int b) {
     return (Slong) (signed) a * (Ulong) (unsigned) b;
   }
-  inline Slong mult_s_s(int a, int b) {
+  HD inline Slong mult_s_s(int a, int b) {
     return (Slong) (signed) a * (Slong) (signed) b;
   }
-  inline void accumulate(Ulong a, Ulong &l1, Slong &l2) {
+  HD inline void accumulate(Ulong a, Ulong &l1, Slong &l2) {
     l1 += (Ulong) (unsigned) a;
     l2 += a >> 32;
   }
-  inline void accumulate(Slong a, Ulong &l1, Slong &l2) {
+  HD inline void accumulate(Slong a, Ulong &l1, Slong &l2) {
     l1 += (Ulong) (unsigned) a;
     l2 += a >> 32;
   }
 
   template<int N1, int N2, int Nr>
-  inline void iv_mult(const int *op1, const int *op2, int *r) {
+  HD inline void iv_mult(const int *op1, const int *op2, int *r) {
     if(Nr==1)
       r[0] = op1[0] * op2[0];
     else if(N1==1 && N2==1)
@@ -489,15 +518,15 @@ namespace ac_private {
       }
     }
   }
-  template<> inline void iv_mult<1,1,1>(const int *op1, const int *op2, int *r) {
+  template<> HD inline void iv_mult<1,1,1>(const int *op1, const int *op2, int *r) {
     r[0] = op1[0] * op2[0];
   }
-  template<> inline void iv_mult<1,1,2>(const int *op1, const int *op2, int *r) {
+  template<> HD inline void iv_mult<1,1,2>(const int *op1, const int *op2, int *r) {
     iv_assign_int64<2>(r, ((Slong) op1[0]) * ((Slong) op2[0]));
   }
 
   template<int N>
-  inline bool iv_uadd_carry(const int *op1, bool carry, int *r) {
+  HD inline bool iv_uadd_carry(const int *op1, bool carry, int *r) {
     Slong l = carry;
     for(int i=0; i < N; i++) {
       l += (Ulong) (unsigned) op1[i];
@@ -506,15 +535,15 @@ namespace ac_private {
     }
     return l != 0;
   }
-  template<> inline bool iv_uadd_carry<0>(const int * /*op1*/, bool carry, int * /*r*/) { return carry; }
-  template<> inline bool iv_uadd_carry<1>(const int *op1, bool carry, int *r) {
+  template<> HD inline bool iv_uadd_carry<0>(const int * /*op1*/, bool carry, int * /*r*/) { return carry; }
+  template<> HD inline bool iv_uadd_carry<1>(const int *op1, bool carry, int *r) {
     Ulong l = carry + (Ulong) (unsigned) op1[0];
     r[0] = (int) l;
     return (l >> 32) & 1;
   }
 
   template<int N>
-  inline bool iv_add_int_carry(const int *op1, int op2, bool carry, int *r) {
+  HD inline bool iv_add_int_carry(const int *op1, int op2, bool carry, int *r) {
     if(N==0)
       return carry;
     if(N==1) {
@@ -534,15 +563,15 @@ namespace ac_private {
     r[N-1] = (int) l;
     return (l >> 32) & 1;
   }
-  template<> inline bool iv_add_int_carry<0>(const int * /*op1*/, int /*op2*/, bool carry, int * /*r*/) { return carry; }
-  template<> inline bool iv_add_int_carry<1>(const int *op1, int op2, bool carry, int *r) {
+  template<> HD inline bool iv_add_int_carry<0>(const int * /*op1*/, int /*op2*/, bool carry, int * /*r*/) { return carry; }
+  template<> HD inline bool iv_add_int_carry<1>(const int *op1, int op2, bool carry, int *r) {
     Ulong l = carry + (Slong) op1[0] + (Slong) op2;
     r[0] = (int) l;
     return (l >> 32) & 1;
   }
 
   template<int N>
-  inline bool iv_uadd_n(const int *op1, const int *op2, int *r) {
+  HD inline bool iv_uadd_n(const int *op1, const int *op2, int *r) {
     Ulong l = 0;
     for(int i=0; i < N; i++) {
       l += (Ulong)(unsigned) op1[i] + (Ulong)(unsigned) op2[i];
@@ -551,13 +580,13 @@ namespace ac_private {
     }
     return l & 1;
   }
-  template<> inline bool iv_uadd_n<0>(const int * /*op1*/, const int * /*op2*/, int * /*r*/) { return false; }
-  template<> inline bool iv_uadd_n<1>(const int *op1, const int *op2, int *r) {
+  template<> HD inline bool iv_uadd_n<0>(const int * /*op1*/, const int * /*op2*/, int * /*r*/) { return false; }
+  template<> HD inline bool iv_uadd_n<1>(const int *op1, const int *op2, int *r) {
     Ulong l = (Ulong) (unsigned) op1[0] + (Ulong) (unsigned) op2[0];
     r[0] = (int) l;
     return (l >> 32) & 1;
   }
-  template<> inline bool iv_uadd_n<2>(const int *op1, const int *op2, int *r) {
+  template<> HD inline bool iv_uadd_n<2>(const int *op1, const int *op2, int *r) {
     Ulong l = (Ulong) (unsigned) op1[0] + (Ulong) (unsigned) op2[0];
     r[0] = (int) l;
     l >>= 32;
@@ -567,7 +596,7 @@ namespace ac_private {
   }
 
   template<int N1, int N2, int Nr>
-  inline void iv_add(const int *op1, const int *op2, int *r) {
+  HD inline void iv_add(const int *op1, const int *op2, int *r) {
     if(Nr==1)
       r[0] = op1[0] + op2[0];
     else {
@@ -583,15 +612,15 @@ namespace ac_private {
       iv_extend<Nr-T2>(r+T2, carry ? ~0 : 0);
     }
   }
-  template<> inline void iv_add<1,1,1>(const int *op1, const int *op2, int *r) {
+  template<> HD inline void iv_add<1,1,1>(const int *op1, const int *op2, int *r) {
     r[0] = op1[0] + op2[0];
   }
-  template<> inline void iv_add<1,1,2>(const int *op1, const int *op2, int *r) {
+  template<> HD inline void iv_add<1,1,2>(const int *op1, const int *op2, int *r) {
     iv_assign_int64<2>(r, (Slong) op1[0] + (Slong) op2[0]);
   }
 
   template<int N>
-  inline bool iv_sub_int_borrow(const int *op1, int op2, bool borrow, int *r) {
+  HD inline bool iv_sub_int_borrow(const int *op1, int op2, bool borrow, int *r) {
     if(N==1) {
       Ulong l = (Slong) op1[0] - (Slong) op2 - borrow;
       r[0] = (int) l;
@@ -609,15 +638,15 @@ namespace ac_private {
     r[N-1] = (int) l;
     return (l >> 32) & 1;
   }
-  template<> inline bool iv_sub_int_borrow<0>(const int * /*op1*/, int /*op2*/, bool borrow, int * /*r*/) { return borrow; }
-  template<> inline bool iv_sub_int_borrow<1>(const int *op1, int op2, bool borrow, int *r) {
+  template<> HD inline bool iv_sub_int_borrow<0>(const int * /*op1*/, int /*op2*/, bool borrow, int * /*r*/) { return borrow; }
+  template<> HD inline bool iv_sub_int_borrow<1>(const int *op1, int op2, bool borrow, int *r) {
     Ulong l = (Slong) op1[0] - (Slong) op2 - borrow;
     r[0] = (int) l;
     return (l >> 32) & 1;
   }
 
   template<int N>
-  inline bool iv_sub_int_borrow(int op1, const int *op2, bool borrow, int *r) {
+  HD inline bool iv_sub_int_borrow(int op1, const int *op2, bool borrow, int *r) {
     if(N==1) {
       Ulong l = (Slong) op1 - (Slong) op2[0] - borrow;
       r[0] = (int) l;
@@ -635,15 +664,15 @@ namespace ac_private {
     r[N-1] = (int) l;
     return (l >> 32) & 1;
   }
-  template<> inline bool iv_sub_int_borrow<0>(int /*op1*/, const int * /*op2*/, bool borrow, int * /*r*/) { return borrow; }
-  template<> inline bool iv_sub_int_borrow<1>(int op1, const int *op2, bool borrow, int *r) {
+  template<> HD inline bool iv_sub_int_borrow<0>(int /*op1*/, const int * /*op2*/, bool borrow, int * /*r*/) { return borrow; }
+  template<> HD inline bool iv_sub_int_borrow<1>(int op1, const int *op2, bool borrow, int *r) {
     Ulong l = (Slong) op1 - (Slong) op2[0] - borrow;
     r[0] = (int) l;
     return (l >> 32) & 1;
   }
 
   template<int N>
-  inline bool iv_usub_n(const int *op1, const int *op2, int *r) {
+  HD inline bool iv_usub_n(const int *op1, const int *op2, int *r) {
     Slong l = 0;
     for(int i=0; i < N; i++) {
       l += (Ulong)(unsigned) op1[i] - (Ulong)(unsigned) op2[i];
@@ -652,12 +681,12 @@ namespace ac_private {
     }
     return l & 1;
   }
-  template<> inline bool iv_usub_n<1>(const int *op1, const int *op2, int *r) {
+  template<> HD inline bool iv_usub_n<1>(const int *op1, const int *op2, int *r) {
     Ulong l = (Ulong) (unsigned) op1[0] - (Ulong) (unsigned) op2[0];
     r[0] = (int) l;
     return (l >> 32) & 1;
   }
-  template<> inline bool iv_usub_n<2>(const int *op1, const int *op2, int *r) {
+  template<> HD inline bool iv_usub_n<2>(const int *op1, const int *op2, int *r) {
     Slong l = (Ulong) (unsigned) op1[0] - (Ulong) (unsigned) op2[0];
     r[0] = (int) l;
     l >>= 32;
@@ -667,7 +696,7 @@ namespace ac_private {
   }
 
   template<int N1, int N2, int Nr>
-  inline void iv_sub(const int *op1, const int *op2, int *r) {
+  HD inline void iv_sub(const int *op1, const int *op2, int *r) {
     if(Nr==1)
       r[0] = op1[0] - op2[0];
     else {
@@ -683,23 +712,23 @@ namespace ac_private {
       iv_extend<Nr-T2>(r+T2, borrow ? ~0 : 0);
     }
   }
-  template<> inline void iv_sub<1,1,1>(const int *op1, const int *op2, int *r) {
+  template<> HD inline void iv_sub<1,1,1>(const int *op1, const int *op2, int *r) {
     r[0] = op1[0] - op2[0];
   }
-  template<> inline void iv_sub<1,1,2>(const int *op1, const int *op2, int *r) {
+  template<> HD inline void iv_sub<1,1,2>(const int *op1, const int *op2, int *r) {
     iv_assign_int64<2>(r, (Slong) op1[0] - (Slong) op2[0]);
   }
 
   template<int N>
-  inline bool iv_all_bits_same(const int *op, bool bit) {
+  HD inline bool iv_all_bits_same(const int *op, bool bit) {
     int t = bit ? ~0 : 0;
     for(int i=0; i < N; i++)
       if(op[i] != t)
         return false;
     return true;
   }
-  template<> inline bool iv_all_bits_same<0>(const int * /*op*/, bool /*bit*/) { return true; }
-  template<> inline bool iv_all_bits_same<1>(const int *op, bool bit) {
+  template<> HD inline bool iv_all_bits_same<0>(const int * /*op*/, bool /*bit*/) { return true; }
+  template<> HD inline bool iv_all_bits_same<1>(const int *op, bool bit) {
     return op[0] == (bit ? ~0 : 0);
   }
 
@@ -828,12 +857,12 @@ namespace ac_private {
     }
   }
 
-  inline Slong conv_to_Slong(const int *x) {
+  HD inline Slong conv_to_Slong(const int *x) {
     return (Slong) ( ((Ulong) x[1] << 32) | (unsigned) x[0] );
   }
 
   template<int N1, int Num_s, int N2, int Den_s, int Nr>
-  inline void iv_div(const int *op1, const int *op2, int *r) {
+  HD inline void iv_div(const int *op1, const int *op2, int *r) {
     enum { N1_over = N1+(Den_s && (Num_s==2)) };
     if(N1_over==1 && N2==1) {
       r[0] = op1[0] / op2[0];
@@ -872,7 +901,7 @@ namespace ac_private {
   }
 
   template<int N1, int Num_s, int N2, int Den_s, int Nr>
-  inline void iv_rem(const int *op1, const int *op2, int *r) {
+  HD inline void iv_rem(const int *op1, const int *op2, int *r) {
     enum { N1_over = N1+(Den_s && (Num_s==2)) };   // N1_over corresponds to the division
     if(N1_over==1 && N2==1) {
       r[0] = op1[0] % op2[0];
@@ -911,40 +940,40 @@ namespace ac_private {
   }
 
   template<int N>
-  inline void iv_bitwise_complement_n(const int *op, int *r) {
+  HD inline void iv_bitwise_complement_n(const int *op, int *r) {
     for(int i=0; i < N; i++)
       r[i] = ~op[i];
   }
-  template<> inline void iv_bitwise_complement_n<1>(const int *op, int *r) {
+  template<> HD inline void iv_bitwise_complement_n<1>(const int *op, int *r) {
     r[0] = ~op[0];
   }
-  template<> inline void iv_bitwise_complement_n<2>(const int *op, int *r) {
+  template<> HD inline void iv_bitwise_complement_n<2>(const int *op, int *r) {
     r[0] = ~op[0];
     r[1] = ~op[1];
   }
 
   template<int N, int Nr>
-  inline void iv_bitwise_complement(const int *op, int *r) {
+  HD inline void iv_bitwise_complement(const int *op, int *r) {
     const int M = AC_MIN(N,Nr);
     iv_bitwise_complement_n<M>(op, r);
     iv_extend<Nr-M>(r+M, (r[M-1] < 0) ? ~0 : 0);
   }
 
   template<int N>
-  inline void iv_bitwise_and_n(const int *op1, const int *op2, int *r) {
+  HD inline void iv_bitwise_and_n(const int *op1, const int *op2, int *r) {
     for(int i=0; i < N; i++)
       r[i] = op1[i] & op2[i];
   }
-  template<> inline void iv_bitwise_and_n<1>(const int *op1, const int *op2, int *r) {
+  template<> HD inline void iv_bitwise_and_n<1>(const int *op1, const int *op2, int *r) {
     r[0] = op1[0] & op2[0];
   }
-  template<> inline void iv_bitwise_and_n<2>(const int *op1, const int *op2, int *r) {
+  template<> HD inline void iv_bitwise_and_n<2>(const int *op1, const int *op2, int *r) {
     r[0] = op1[0] & op2[0];
     r[1] = op1[1] & op2[1];
   }
 
   template<int N1, int N2, int Nr>
-  inline void iv_bitwise_and(const int *op1, const int *op2, int *r) {
+  HD inline void iv_bitwise_and(const int *op1, const int *op2, int *r) {
     const int M1 = AC_MIN(AC_MAX(N1,N2), Nr);
     const int M2 = AC_MIN(AC_MIN(N1,N2), Nr);
     const int *OP1 = N1 > N2 ? op1 : op2;
@@ -959,20 +988,20 @@ namespace ac_private {
   }
 
   template<int N>
-  inline void iv_bitwise_or_n(const int *op1, const int *op2, int *r) {
+  HD inline void iv_bitwise_or_n(const int *op1, const int *op2, int *r) {
     for(int i=0; i < N; i++)
       r[i] = op1[i] | op2[i];
   }
-  template<> inline void iv_bitwise_or_n<1>(const int *op1, const int *op2, int *r) {
+  template<> HD inline void iv_bitwise_or_n<1>(const int *op1, const int *op2, int *r) {
     r[0] = op1[0] | op2[0];
   }
-  template<> inline void iv_bitwise_or_n<2>(const int *op1, const int *op2, int *r) {
+  template<> HD inline void iv_bitwise_or_n<2>(const int *op1, const int *op2, int *r) {
     r[0] = op1[0] | op2[0];
     r[1] = op1[1] | op2[1];
   }
 
   template<int N1, int N2, int Nr>
-  inline void iv_bitwise_or(const int *op1, const int *op2, int *r) {
+  HD inline void iv_bitwise_or(const int *op1, const int *op2, int *r) {
     const int M1 = AC_MIN(AC_MAX(N1,N2), Nr);
     const int M2 = AC_MIN(AC_MIN(N1,N2), Nr);
     const int *OP1 = N1 >= N2 ? op1 : op2;
@@ -987,20 +1016,20 @@ namespace ac_private {
   }
 
   template<int N>
-  inline void iv_bitwise_xor_n(const int *op1, const int *op2, int *r) {
+  HD inline void iv_bitwise_xor_n(const int *op1, const int *op2, int *r) {
     for(int i=0; i < N; i++)
       r[i] = op1[i] ^ op2[i];
   }
-  template<> inline void iv_bitwise_xor_n<1>(const int *op1, const int *op2, int *r) {
+  template<> HD inline void iv_bitwise_xor_n<1>(const int *op1, const int *op2, int *r) {
     r[0] = op1[0] ^ op2[0];
   }
-  template<> inline void iv_bitwise_xor_n<2>(const int *op1, const int *op2, int *r) {
+  template<> HD inline void iv_bitwise_xor_n<2>(const int *op1, const int *op2, int *r) {
     r[0] = op1[0] ^ op2[0];
     r[1] = op1[1] ^ op2[1];
   }
 
   template<int N1, int N2, int Nr>
-  inline void iv_bitwise_xor(const int *op1, const int *op2, int *r) {
+  HD inline void iv_bitwise_xor(const int *op1, const int *op2, int *r) {
     const int M1 = AC_MIN(AC_MAX(N1,N2), Nr);
     const int M2 = AC_MIN(AC_MIN(N1,N2), Nr);
     const int *OP1 = N1 >= N2 ? op1 : op2;
@@ -1015,7 +1044,7 @@ namespace ac_private {
   }
 
   template<int N, int Nr>
-  inline void iv_shift_l(const int *op1, unsigned op2, int *r) {
+  HD inline void iv_shift_l(const int *op1, unsigned op2, int *r) {
     unsigned s31 = op2 & 31;
     unsigned ishift = (op2 >> 5) > Nr ? Nr : (op2 >> 5);
     if(s31 && ishift!=Nr) {
@@ -1032,7 +1061,7 @@ namespace ac_private {
   }
 
   template<int N, int Nr>
-  inline void iv_shift_r(const int *op1, unsigned op2, int *r) {
+  HD inline void iv_shift_r(const int *op1, unsigned op2, int *r) {
     unsigned s31 = op2 & 31;
     unsigned ishift = (op2 >> 5) > N ? N : (op2 >> 5);
     int ext = op1[N-1] < 0 ? ~0 : 0;
@@ -1050,41 +1079,41 @@ namespace ac_private {
   }
 
   template<int N, int Nr, bool S>
-  inline void iv_shift_l2(const int *op1, signed op2, int *r) {
+  HD inline void iv_shift_l2(const int *op1, signed op2, int *r) {
     if(S && op2 < 0)
       iv_shift_r<N,Nr>(op1, -op2, r);
     else
       iv_shift_l<N,Nr>(op1, op2, r);
   }
 
-  template<> inline void iv_shift_l2<1,1,false>(const int *op1, signed op2, int *r) {
+  template<> HD inline void iv_shift_l2<1,1,false>(const int *op1, signed op2, int *r) {
     r[0] = (op2 < 32) ? ( (unsigned) op1[0] << op2) : 0;
   }
-  template<> inline void iv_shift_l2<1,1,true>(const int *op1, signed op2, int *r) {
+  template<> HD inline void iv_shift_l2<1,1,true>(const int *op1, signed op2, int *r) {
     r[0] = (op2 >= 0) ?
       (op2 < 32) ? ( (unsigned) op1[0] << op2) : 0 :
       (op2 > -32) ? (op1[0] >> -op2) : (op1[0] >> 31);
   }
 
   template<int N, int Nr, bool S>
-  inline void iv_shift_r2(const int *op1, signed op2, int *r) {
+  HD inline void iv_shift_r2(const int *op1, signed op2, int *r) {
     if(S && op2 < 0)
       iv_shift_l<N,Nr>(op1, -op2, r);
     else
       iv_shift_r<N,Nr>(op1, op2, r);
   }
 
-  template<> inline void iv_shift_r2<1,1,false>(const int *op1, signed op2, int *r) {
+  template<> HD inline void iv_shift_r2<1,1,false>(const int *op1, signed op2, int *r) {
     r[0] = (op2 < 32) ? (op1[0] >> op2) : (op1[0] >> 31);
   }
-  template<> inline void iv_shift_r2<1,1,true>(const int *op1, signed op2, int *r) {
+  template<> HD inline void iv_shift_r2<1,1,true>(const int *op1, signed op2, int *r) {
     r[0] = (op2 >= 0) ?
       (op2 < 32) ? (op1[0] >> op2) : (op1[0] >> 31) :
       (op2 > -32) ? ( (unsigned) op1[0] << -op2) : 0;
   }
 
   template<int N, int Nr, int B>
-  inline void iv_const_shift_l(const int *op1, int *r) {
+  HD inline void iv_const_shift_l(const int *op1, int *r) {
     // B >= 0
     if(!B) {
       const int M1 = AC_MIN(N,Nr);
@@ -1114,15 +1143,15 @@ namespace ac_private {
       }
     }
   }
-  template<> inline void iv_const_shift_l<1,1,0>(const int *op1, int *r) {
+  template<> HD inline void iv_const_shift_l<1,1,0>(const int *op1, int *r) {
     r[0] = op1[0];
   }
-  template<> inline void iv_const_shift_l<2,1,0>(const int *op1, int *r) {
+  template<> HD inline void iv_const_shift_l<2,1,0>(const int *op1, int *r) {
     r[0] = op1[0];
   }
 
   template<int N, int Nr, int B>
-  inline void iv_const_shift_r(const int *op1, int *r) {
+  HD inline void iv_const_shift_r(const int *op1, int *r) {
     if(!B) {
       const int M1 = AC_MIN(N,Nr);
       iv_copy<M1>(op1, r);
@@ -1145,15 +1174,15 @@ namespace ac_private {
       }
     }
   }
-  template<> inline void iv_const_shift_r<1,1,0>(const int *op1, int *r) {
+  template<> HD inline void iv_const_shift_r<1,1,0>(const int *op1, int *r) {
     r[0] = op1[0];
   }
-  template<> inline void iv_const_shift_r<2,1,0>(const int *op1, int *r) {
+  template<> HD inline void iv_const_shift_r<2,1,0>(const int *op1, int *r) {
     r[0] = op1[0];
   }
 
   template<int N>
-  inline void iv_conv_from_fraction(double d, int *r, bool *qb, bool *rbits, bool *o) {
+  HD inline void iv_conv_from_fraction(double d, int *r, bool *qb, bool *rbits, bool *o) {
     bool b = d < 0;
     double d2 = b ? -d : d;
     double dfloor = mgc_floor(d2);
@@ -1176,7 +1205,7 @@ namespace ac_private {
   }
 
   template<ac_base_mode b>
-  inline int to_str(int *v, int w, bool left_just, char *r) {
+  HD inline int to_str(int *v, int w, bool left_just, char *r) {
     const char digits[] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
     const unsigned char B = b==AC_BIN ? 1 : (b==AC_OCT ? 3 : (b==AC_HEX ? 4 : 0));
     int k = (w+B-1)/B;
@@ -1199,7 +1228,7 @@ namespace ac_private {
       r[i] = digits[(int)r[i]];
     return (w+B-1)/B;
   }
-  template<> inline int to_str<AC_DEC>(int *v, int w, bool left_just, char *r) {
+  template<> HD inline int to_str<AC_DEC>(int *v, int w, bool left_just, char *r) {
     int k = 0;
     int msw = (w-1) >> 5;
     if(left_just) {
@@ -1253,7 +1282,7 @@ namespace ac_private {
     return k;
   }
 
-  inline int to_string(int *v, int w, bool sign_mag, ac_base_mode base, bool left_just, bool pad_to_width, char *r) {
+  HD inline int to_string(int *v, int w, bool sign_mag, ac_base_mode base, bool left_just, bool pad_to_width, char *r) {
     if(!left_just && !pad_to_width) {
       int n = (w+31) >> 5;
       bool neg = !sign_mag && v[n-1] < 0;
@@ -1284,9 +1313,9 @@ namespace ac_private {
   }
 
   template<int N>
-  inline unsigned iv_leading_bits(const int *op, bool bit);
+  HD inline unsigned iv_leading_bits(const int *op, bool bit);
 
-  template<> inline unsigned iv_leading_bits<1>(const int *op, bool bit) {
+  template<> HD inline unsigned iv_leading_bits<1>(const int *op, bool bit) {
     const unsigned char tab[] = {4, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0};
     unsigned t = bit ? ~*op : *op;
     unsigned cnt = 0;
@@ -1307,7 +1336,7 @@ namespace ac_private {
   }
 
   template<int N>
-  inline unsigned iv_leading_bits(const int *op, bool bit) {
+  HD inline unsigned iv_leading_bits(const int *op, bool bit) {
     int ext_sign = bit ? -1 : 0;
     int k;
     for(k = N-1; k >= 0 && op[k] == ext_sign; k--) {}
@@ -1323,51 +1352,64 @@ namespace ac_private {
     int v[N];
   public:
     template<int N2> friend class iv;
-    iv() {}
+    HD inline iv() {}
+    HD inline iv &operator=(const iv &b) {
+      if (this != &b) {
+        iv_copy<N>(b.v, v);
+      }
+      return *this;
+    }
     template<int N2>
-    iv ( const iv<N2> &b ) {
+    HD inline iv &operator=(const iv<N2> &b) {
+      const int M = AC_MIN(N,N2);
+      iv_copy<M>(b.v, v);
+      iv_extend<N-M>(v+M, (v[M-1] < 0) ? ~0 : 0);
+      return *this;
+    }
+    template<int N2>
+    HD inline iv ( const iv<N2> &b ) {
       const int M = AC_MIN(N,N2);
       iv_copy<M>(b.v, v);
       iv_extend<N-M>(v+M, (v[M-1] < 0) ? ~0 : 0);
     }
-    iv ( Slong t) {
+    HD inline iv ( Slong t) {
       iv_assign_int64<N>(v, t);
     }
-    iv ( Ulong t) {
+    HD inline iv ( Ulong t) {
       iv_assign_uint64<N>(v, t);
     }
-    iv ( int t) {
+    HD inline iv ( int t) {
       v[0] = t;
       iv_extend<N-1>(v+1, (t < 0) ? ~0 : 0);
     }
-    iv ( unsigned int t) {
+    HD inline iv ( unsigned int t) {
       v[0] = t;
       iv_extend<N-1>(v+1, 0);
     }
-    iv ( long t) {
+    HD inline iv ( long t) {
       if(long_w == 32) {
         v[0] = t;
         iv_extend<N-1>(v+1, (t < 0) ? ~0 : 0);
       } else
         iv_assign_int64<N>(v, t);
     }
-    iv ( unsigned long t) {
+    HD inline iv ( unsigned long t) {
       if(long_w == 32) {
         v[0] = t;
         iv_extend<N-1>(v+1, 0);
       } else
         iv_assign_uint64<N>(v, t);
     }
-    iv ( double d ) {
+    HD inline iv ( double d ) {
       double d2 = ldexpr32<-N>(d);
       bool qb, rbits, o;
       iv_conv_from_fraction<N>(d2, v, &qb, &rbits, &o);
     }
 
     // Explicit conversion functions to C built-in types -------------
-    inline Slong to_int64() const { return N==1 ? v[0] : ((Ulong)v[1] << 32) | (Ulong) (unsigned) v[0]; }
-    inline Ulong to_uint64() const { return N==1 ? (Ulong) v[0] : ((Ulong)v[1] << 32) | (Ulong) (unsigned) v[0]; }
-    inline double to_double() const {
+    HD inline Slong to_int64() const { return N==1 ? v[0] : ((Ulong)v[1] << 32) | (Ulong) (unsigned) v[0]; }
+    HD inline Ulong to_uint64() const { return N==1 ? (Ulong) v[0] : ((Ulong)v[1] << 32) | (Ulong) (unsigned) v[0]; }
+    HD inline double to_double() const {
       double a = v[N-1];
       for(int i=N-2; i >= 0; i--) {
         a *= (Ulong) 1 << 32;
@@ -1375,97 +1417,97 @@ namespace ac_private {
       }
       return a;
     }
-    inline void conv_from_fraction(double d, bool *qb, bool *rbits, bool *o) {
+    HD inline void conv_from_fraction(double d, bool *qb, bool *rbits, bool *o) {
       iv_conv_from_fraction<N>(d, v, qb, rbits, o);
     }
 
     template<int N2, int Nr>
-    inline void mult(const iv<N2> &op2, iv<Nr> &r) const {
+    HD inline void mult(const iv<N2> &op2, iv<Nr> &r) const {
       iv_mult<N,N2,Nr>(v, op2.v, r.v);
     }
     template<int N2, int Nr>
-    void add(const iv<N2> &op2, iv<Nr> &r) const {
+    HD inline void add(const iv<N2> &op2, iv<Nr> &r) const {
       iv_add<N,N2,Nr>(v, op2.v, r.v);
     }
     template<int N2, int Nr>
-    void sub(const iv<N2> &op2, iv<Nr> &r) const {
+    HD inline void sub(const iv<N2> &op2, iv<Nr> &r) const {
       iv_sub<N,N2,Nr>(v, op2.v, r.v);
     }
     template<int Num_s, int N2, int Den_s, int Nr>
-    void div(const iv<N2> &op2, iv<Nr> &r) const {
+    HD inline void div(const iv<N2> &op2, iv<Nr> &r) const {
       iv_div<N,Num_s,N2,Den_s,Nr>(v, op2.v, r.v);
     }
     template<int Num_s, int N2, int Den_s, int Nr>
-    void rem(const iv<N2> &op2, iv<Nr> &r) const {
+    HD inline void rem(const iv<N2> &op2, iv<Nr> &r) const {
       iv_rem<N,Num_s,N2,Den_s,Nr>(v, op2.v, r.v);
     }
-    void increment() {
+    HD inline void increment() {
       iv_uadd_carry<N>(v, true, v);
     }
-    void decrement() {
+    HD inline void decrement() {
       iv_sub_int_borrow<N>(v, 0, true, v);
     }
     template<int Nr>
-    void neg(iv<Nr> &r) const {
+    HD inline void neg(iv<Nr> &r) const {
       iv_neg<N,Nr>(v, r.v);
     }
     template<int Nr>
-    void shift_l(unsigned op2, iv<Nr> &r) const {
+    HD inline void shift_l(unsigned op2, iv<Nr> &r) const {
       iv_shift_l<N,Nr>(v, op2, r.v);
     }
     template<int Nr>
-    void shift_l2(signed op2, iv<Nr> &r) const {
+    HD inline void shift_l2(signed op2, iv<Nr> &r) const {
       iv_shift_l2<N,Nr,true>(v, op2, r.v);
     }
     template<int Nr>
-    void shift_r(unsigned op2, iv<Nr> &r) const {
+    HD inline void shift_r(unsigned op2, iv<Nr> &r) const {
       iv_shift_r<N,Nr>(v, op2, r.v);
     }
     template<int Nr>
-    void shift_r2(signed op2, iv<Nr> &r) const {
+    HD inline void shift_r2(signed op2, iv<Nr> &r) const {
       iv_shift_r2<N,Nr,true>(v, op2, r.v);
     }
     template<int Nr, int B>
-    void const_shift_l(iv<Nr> &r) const {
+    HD inline void const_shift_l(iv<Nr> &r) const {
       iv_const_shift_l<N,Nr,B>(v, r.v);
     }
     template<int Nr, int B>
-    void const_shift_r(iv<Nr> &r) const {
+    HD inline void const_shift_r(iv<Nr> &r) const {
       iv_const_shift_r<N,Nr,B>(v, r.v);
     }
     template<int Nr>
-    void bitwise_complement(iv<Nr> &r) const {
+    HD inline void bitwise_complement(iv<Nr> &r) const {
       iv_bitwise_complement<N,Nr>(v, r.v);
     }
     template<int N2, int Nr>
-    void bitwise_and(const iv<N2> &op2, iv<Nr> &r) const {
+    HD inline void bitwise_and(const iv<N2> &op2, iv<Nr> &r) const {
       iv_bitwise_and<N,N2,Nr>(v, op2.v, r.v);
     }
     template<int N2, int Nr>
-    void bitwise_or(const iv<N2> &op2, iv<Nr> &r) const {
+    HD inline void bitwise_or(const iv<N2> &op2, iv<Nr> &r) const {
       iv_bitwise_or<N,N2,Nr>(v, op2.v, r.v);
     }
     template<int N2, int Nr>
-    void bitwise_xor(const iv<N2> &op2, iv<Nr> &r) const {
+    HD inline void bitwise_xor(const iv<N2> &op2, iv<Nr> &r) const {
       iv_bitwise_xor<N,N2,Nr>(v, op2.v, r.v);
     }
     template<int N2>
-    bool equal(const iv<N2> &op2) const {
+    HD inline bool equal(const iv<N2> &op2) const {
       return iv_equal<N,N2>(v, op2.v);
     }
     template<int N2>
-    bool greater_than(const iv<N2> &op2) const {
+    HD inline bool greater_than(const iv<N2> &op2) const {
       return iv_compare<N,N2,true>(v, op2.v);
     }
     template<int N2>
-    bool less_than(const iv<N2> &op2) const {
+    HD inline bool less_than(const iv<N2> &op2) const {
       return iv_compare<N,N2,false>(v, op2.v);
     }
-    bool equal_zero() const {
+    HD inline bool equal_zero() const {
       return iv_equal_zero<N>(v);
     }
     template<int N2>
-    void set_slc(unsigned lsb, int WS, const iv<N2> &op2) {
+    HD inline void set_slc(unsigned lsb, int WS, const iv<N2> &op2) {
       AC_ASSERT((31+WS)/32 == N2, "Bad usage: WS greater than length of slice");
       unsigned msb = lsb+WS-1;
       unsigned lsb_v = lsb >> 5;
@@ -1495,31 +1537,31 @@ namespace ac_private {
         v[msb_v] ^= (v[msb_v] ^ m) & ~((all_ones<<1)<<msb_b);
       }
     }
-    unsigned leading_bits(bool bit) const {
+    HD inline unsigned leading_bits(bool bit) const {
       return iv_leading_bits<N>(v, bit);
     }
   };
 
-  template<> inline Slong iv<1>::to_int64() const { return v[0]; }
-  template<> inline Ulong iv<1>::to_uint64() const { return v[0]; }
+  template<> HD inline Slong iv<1>::to_int64() const { return v[0]; }
+  template<> HD inline Ulong iv<1>::to_uint64() const { return v[0]; }
 
-  template<> inline Slong iv<2>::to_int64() const {
+  template<> HD inline Slong iv<2>::to_int64() const {
     return ((Ulong)v[1] << 32) | (Ulong) (unsigned) v[0];
   }
-  template<> inline Ulong iv<2>::to_uint64() const {
+  template<> HD inline Ulong iv<2>::to_uint64() const {
     return ((Ulong)v[1] << 32) | (Ulong) (unsigned) v[0];
   }
 
-  template<> template<> inline void iv<1>::set_slc(unsigned lsb, int WS, const iv<1> &op2) {
+  template<> template<> HD inline void iv<1>::set_slc(unsigned lsb, int WS, const iv<1> &op2) {
     v[0] ^= (v[0] ^ ((unsigned) op2.v[0] << lsb)) & (~(WS==32 ? 0 : all_ones<<WS) << lsb);
   }
-  template<> template<> inline void iv<2>::set_slc(unsigned lsb, int WS, const iv<1> &op2) {
+  template<> template<> HD inline void iv<2>::set_slc(unsigned lsb, int WS, const iv<1> &op2) {
     Ulong l = to_uint64();
     Ulong l2 = op2.to_uint64();
     l ^= (l ^ (l2 << lsb)) & (~((~(Ulong)0)<<WS) << lsb);  // WS <= 32
     *this = l;
   }
-  template<> template<> inline void iv<2>::set_slc(unsigned lsb, int WS, const iv<2> &op2) {
+  template<> template<> HD inline void iv<2>::set_slc(unsigned lsb, int WS, const iv<2> &op2) {
     Ulong l = to_uint64();
     Ulong l2 = op2.to_uint64();
     l ^= (l ^ (l2 << lsb)) & (~(WS==64 ? (Ulong) 0 : ~(Ulong)0<<WS) << lsb);
@@ -1530,26 +1572,26 @@ namespace ac_private {
   template<int N, bool S, bool C>
   class iv_conv : public iv<N> {
   protected:
-    iv_conv() {}
-    template<class T> iv_conv(const T& t) : iv<N>(t) {}
+    HD inline iv_conv() {}
+    template<class T> HD inline iv_conv(const T& t) : iv<N>(t) {}
   };
 
   template<int N>
   class iv_conv<N,false,true> : public iv<N> {
   public:
-    operator Ulong () const { return iv<N>::to_uint64(); }
+    HD inline operator Ulong () const { return iv<N>::to_uint64(); }
   protected:
-    iv_conv() {}
-    template<class T> iv_conv(const T& t) : iv<N>(t) {}
+    HD inline iv_conv() {}
+    template<class T> HD inline iv_conv(const T& t) : iv<N>(t) {}
   };
 
   template<int N>
   class iv_conv<N,true,true> : public iv<N> {
   public:
-    operator Slong () const { return iv<N>::to_int64(); }
+    HD inline operator Slong () const { return iv<N>::to_int64(); }
   protected:
-    iv_conv() {}
-    template<class T> iv_conv(const T& t) : iv<N>(t) {}
+    HD inline iv_conv() {}
+    template<class T> HD inline iv_conv(const T& t) : iv<N>(t) {}
   };
 
   // Set default to promote to int as this is the case for almost all types
@@ -1628,21 +1670,21 @@ namespace ac_private {
     // will error out for T for which this template struct is not specialized
   };
 
-  template<typename T> inline const char *c_type_name() { return "unknown"; }
-  template<> inline const char *c_type_name<bool>() { return "bool";}
-  template<> inline const char *c_type_name<char>() { return "char";}
-  template<> inline const char *c_type_name<signed char>() { return "signed char";}
-  template<> inline const char *c_type_name<unsigned char>() { return "unsigned char";}
-  template<> inline const char *c_type_name<signed short>() { return "signed short";}
-  template<> inline const char *c_type_name<unsigned short>() { return "unsigned short";}
-  template<> inline const char *c_type_name<int>() { return "int";}
-  template<> inline const char *c_type_name<unsigned>() { return "unsigned";}
-  template<> inline const char *c_type_name<signed long>() { return "signed long";}
-  template<> inline const char *c_type_name<unsigned long>() { return "unsigned long";}
-  template<> inline const char *c_type_name<signed long long>() { return "signed long long";}
-  template<> inline const char *c_type_name<unsigned long long>() { return "unsigned long long";}
-  template<> inline const char *c_type_name<float>() { return "float";}
-  template<> inline const char *c_type_name<double>() { return "double";}
+  template<typename T> HD inline const char *c_type_name() { return "unknown"; }
+  template<> HD inline const char *c_type_name<bool>() { return "bool";}
+  template<> HD inline const char *c_type_name<char>() { return "char";}
+  template<> HD inline const char *c_type_name<signed char>() { return "signed char";}
+  template<> HD inline const char *c_type_name<unsigned char>() { return "unsigned char";}
+  template<> HD inline const char *c_type_name<signed short>() { return "signed short";}
+  template<> HD inline const char *c_type_name<unsigned short>() { return "unsigned short";}
+  template<> HD inline const char *c_type_name<int>() { return "int";}
+  template<> HD inline const char *c_type_name<unsigned>() { return "unsigned";}
+  template<> HD inline const char *c_type_name<signed long>() { return "signed long";}
+  template<> HD inline const char *c_type_name<unsigned long>() { return "unsigned long";}
+  template<> HD inline const char *c_type_name<signed long long>() { return "signed long long";}
+  template<> HD inline const char *c_type_name<unsigned long long>() { return "unsigned long long";}
+  template<> HD inline const char *c_type_name<float>() { return "float";}
+  template<> HD inline const char *c_type_name<double>() { return "double";}
 
   template<typename T> struct c_type;
 
@@ -1681,7 +1723,7 @@ namespace ac_private {
       typedef typename rt_c_type_T<T2>::template op1<T>::div div;
       typedef typename rt_c_type_T<T2>::template op1<T>::div2 div2;
     };
-    inline static std::string type_name() {
+    HD inline static std::string type_name() {
       std::string r = c_type_name<T>();
       return r;
     }
@@ -1804,12 +1846,12 @@ namespace ac {
   public:
     sliceref( int *iv ) : d_iv(iv) {}
 
-    inline const sliceref operator = ( const sliceref &val ) {
+    HD inline const sliceref operator = ( const sliceref &val ) {
       return operator=<P,Is_MSB,S>(val);
     }
 
     template<int P2, bool Is_MSB2, bool S2>
-    inline const sliceref operator = ( const sliceref<W,P2,Is_MSB2,S2> &val ) {
+    HD inline const sliceref operator = ( const sliceref<W,P2,Is_MSB2,S2> &val ) {
       const int src_lsi = P2/32;
       const int src_msi = (P2+W-1)/32;
       const int trg_lsi = P/32;
@@ -1874,13 +1916,13 @@ __AC_INT_UTILITY_BASE
   typedef ac_private::iv_conv<N, S, W <= 64> ConvBase;
   typedef ac_private::iv<N>                  Base;
 
-  inline void bit_adjust() {
+  HD inline void bit_adjust() {
     const unsigned rem = (32-W)&31;
     Base::v[N-1] =  S ? ((signed) ((unsigned) Base::v[N-1]  << rem) >> rem) : (rem ?
                   ((unsigned) Base::v[N-1]  << rem) >> rem : 0);
   }
 
-  inline bool is_neg() const { return S && Base::v[N-1] < 0; }
+  HD inline bool is_neg() const { return S && Base::v[N-1] < 0; }
 
   // returns false if number is denormal
   template<int WE, bool SE>
@@ -1980,30 +2022,30 @@ public:
 
   template<int W2, bool S2> friend class ac_int;
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2> friend class ac_fixed;
-  ac_int() {
+  HD inline ac_int() {
 #if !defined(__SYNTHESIS__) && defined(AC_DEFAULT_IN_RANGE)
     bit_adjust();
 #endif
   }
   template<int W2, bool S2>
-  inline ac_int (const ac_int<W2,S2> &op) {
+  HD inline ac_int (const ac_int<W2,S2> &op) {
     Base::operator =(op);
     bit_adjust();
   }
 
-  inline ac_int( bool b ) : ConvBase(b) { bit_adjust(); }
-  inline ac_int( char b ) : ConvBase(b) { bit_adjust(); }
-  inline ac_int( signed char b ) : ConvBase(b) { bit_adjust(); }
-  inline ac_int( unsigned char b ) : ConvBase(b) { bit_adjust(); }
-  inline ac_int( signed short b ) : ConvBase(b) { bit_adjust(); }
-  inline ac_int( unsigned short b ) : ConvBase(b) { bit_adjust(); }
-  inline ac_int( signed int b ) : ConvBase(b) { bit_adjust(); }
-  inline ac_int( unsigned int b ) : ConvBase(b) { bit_adjust(); }
-  inline ac_int( signed long b ) : ConvBase(b) { bit_adjust(); }
-  inline ac_int( unsigned long b ) : ConvBase(b) { bit_adjust(); }
-  inline ac_int( Slong b ) : ConvBase(b) { bit_adjust(); }
-  inline ac_int( Ulong b ) : ConvBase(b) { bit_adjust(); }
-  inline ac_int( double d ) : ConvBase(d) { bit_adjust(); }
+  HD inline ac_int( bool b ) : ConvBase(b) { bit_adjust(); }
+  HD inline ac_int( char b ) : ConvBase(b) { bit_adjust(); }
+  HD inline ac_int( signed char b ) : ConvBase(b) { bit_adjust(); }
+  HD inline ac_int( unsigned char b ) : ConvBase(b) { bit_adjust(); }
+  HD inline ac_int( signed short b ) : ConvBase(b) { bit_adjust(); }
+  HD inline ac_int( unsigned short b ) : ConvBase(b) { bit_adjust(); }
+  HD inline ac_int( signed int b ) : ConvBase(b) { bit_adjust(); }
+  HD inline ac_int( unsigned int b ) : ConvBase(b) { bit_adjust(); }
+  HD inline ac_int( signed long b ) : ConvBase(b) { bit_adjust(); }
+  HD inline ac_int( unsigned long b ) : ConvBase(b) { bit_adjust(); }
+  HD inline ac_int( Slong b ) : ConvBase(b) { bit_adjust(); }
+  HD inline ac_int( Ulong b ) : ConvBase(b) { bit_adjust(); }
+  HD inline ac_int( double d ) : ConvBase(d) { bit_adjust(); }
 
 
 #if (defined(_MSC_VER) && !defined(__EDG__))
@@ -2019,7 +2061,7 @@ public:
 #pragma clang diagnostic ignored "-Wuninitialized"
 #endif
   template<ac_special_val V>
-  inline ac_int &set_val() {
+  HD inline ac_int &set_val() {
     const unsigned int all_ones = (unsigned) ~0;
     if(V == AC_VAL_DC) {
       ac_int r;
@@ -2052,21 +2094,21 @@ public:
 #endif
 
   // Explicit conversion functions to C built-in types -------------
-  inline int to_int() const { return Base::v[0]; }
-  inline unsigned to_uint() const { return Base::v[0]; }
-  inline long to_long() const {
+  HD inline int to_int() const { return Base::v[0]; }
+  HD inline unsigned to_uint() const { return Base::v[0]; }
+  HD inline long to_long() const {
     return ac_private::long_w == 32 ? (long) Base::v[0] : (long) Base::to_int64();
   }
-  inline unsigned long to_ulong() const {
+  HD inline unsigned long to_ulong() const {
     return ac_private::long_w == 32 ? (unsigned long) Base::v[0] : (unsigned long) Base::to_uint64();
   }
-  inline Slong to_int64() const { return Base::to_int64(); }
-  inline Ulong to_uint64() const { return Base::to_uint64(); }
-  inline double to_double() const { return Base::to_double(); }
+  HD inline Slong to_int64() const { return Base::to_int64(); }
+  HD inline Ulong to_uint64() const { return Base::to_uint64(); }
+  HD inline double to_double() const { return Base::to_double(); }
 
-  inline int length() const { return W; }
+  HD inline int length() const { return W; }
 
-  inline std::string to_string(ac_base_mode base_rep, bool sign_mag = false, bool pad_to_width = false) const {
+  HD inline std::string to_string(ac_base_mode base_rep, bool sign_mag = false, bool pad_to_width = false) const {
     // base_rep == AC_DEC => sign_mag == don't care (always print decimal in sign magnitude)
     // base_rep == AC_DEC => pad_to_width == don't care
     char r[N*32+4] = {0};
@@ -2096,7 +2138,7 @@ public:
     }
     return std::string(r);
   }
-  inline static std::string type_name() {
+  HD inline static std::string type_name() {
     const char *tf[] = {",false>", ",true>"};
     std::string r = "ac_int<";
     r += ac_int<32,true>(W).to_string(AC_DEC);
@@ -2106,19 +2148,19 @@ public:
 
   // Arithmetic : Binary ----------------------------------------------------
   template<int W2, bool S2>
-  typename rt<W2,S2>::mult operator *( const ac_int<W2,S2> &op2) const {
+  HD inline typename rt<W2,S2>::mult operator *( const ac_int<W2,S2> &op2) const {
     typename rt<W2,S2>::mult r;
     Base::mult(op2, r);
     return r;
   }
   template<int W2, bool S2>
-  typename rt<W2,S2>::plus operator +( const ac_int<W2,S2> &op2) const {
+  HD inline typename rt<W2,S2>::plus operator +( const ac_int<W2,S2> &op2) const {
     typename rt<W2,S2>::plus r;
     Base::add(op2, r);
     return r;
   }
   template<int W2, bool S2>
-  typename rt<W2,S2>::minus operator -( const ac_int<W2,S2> &op2) const {
+  HD inline typename rt<W2,S2>::minus operator -( const ac_int<W2,S2> &op2) const {
     typename rt<W2,S2>::minus r;
     Base::sub(op2, r);
     return r;
@@ -2128,7 +2170,7 @@ public:
 #pragma GCC diagnostic ignored "-Wenum-compare"
 #endif
   template<int W2, bool S2>
-  typename rt<W2,S2>::div operator /( const ac_int<W2,S2> &op2) const {
+  HD inline typename rt<W2,S2>::div operator /( const ac_int<W2,S2> &op2) const {
     typename rt<W2,S2>::div r;
     enum {Nminus = ac_int<W+S,S>::N, N2 = ac_int<W2,S2>::N, N2minus = ac_int<W2+S2,S2>::N,
           num_s = S + (Nminus > N), den_s = S2 + (N2minus > N2), Nr = rt<W2,S2>::div::N };
@@ -2136,7 +2178,7 @@ public:
     return r;
   }
   template<int W2, bool S2>
-  typename rt<W2,S2>::mod operator %( const ac_int<W2,S2> &op2) const {
+  HD inline typename rt<W2,S2>::mod operator %( const ac_int<W2,S2> &op2) const {
     typename rt<W2,S2>::mod r;
     enum {Nminus = ac_int<W+S,S>::N, N2 = ac_int<W2,S2>::N, N2minus = ac_int<W2+S2,S2>::N,
           num_s = S + (Nminus > N), den_s = S2 + (N2minus > N2), Nr = rt<W2,S2>::mod::N };
@@ -2148,7 +2190,7 @@ public:
 #endif
   // Arithmetic assign  ------------------------------------------------------
   template<int W2, bool S2>
-  ac_int &operator *=( const ac_int<W2,S2> &op2) {
+  HD inline ac_int &operator *=( const ac_int<W2,S2> &op2) {
     Base r;
     Base::mult(op2, r);
     Base::operator=(r);
@@ -2156,7 +2198,7 @@ public:
     return *this;
   }
   template<int W2, bool S2>
-  ac_int &operator +=( const ac_int<W2,S2> &op2) {
+  HD inline ac_int &operator +=( const ac_int<W2,S2> &op2) {
     Base r;
     Base::add(op2, r);
     Base::operator=(r);
@@ -2164,7 +2206,7 @@ public:
     return *this;
   }
   template<int W2, bool S2>
-  ac_int &operator -=( const ac_int<W2,S2> &op2) {
+  HD inline ac_int &operator -=( const ac_int<W2,S2> &op2) {
     Base r;
     Base::sub(op2, r);
     Base::operator=(r);
@@ -2176,7 +2218,7 @@ public:
 #pragma GCC diagnostic ignored "-Wenum-compare"
 #endif
   template<int W2, bool S2>
-  ac_int &operator /=( const ac_int<W2,S2> &op2) {
+  HD inline ac_int &operator /=( const ac_int<W2,S2> &op2) {
     enum {Nminus = ac_int<W+S,S>::N, N2 = ac_int<W2,S2>::N, N2minus = ac_int<W2+S2,S2>::N,
           num_s = S + (Nminus > N), den_s = S2 + (N2minus > N2), Nr = N };
     Base r;
@@ -2186,7 +2228,7 @@ public:
     return *this;
   }
   template<int W2, bool S2>
-  ac_int &operator %=( const ac_int<W2,S2> &op2) {
+  HD inline ac_int &operator %=( const ac_int<W2,S2> &op2) {
     enum {Nminus = ac_int<W+S,S>::N, N2 = ac_int<W2,S2>::N, N2minus = ac_int<W2+S2,S2>::N,
           num_s = S + (Nminus > N), den_s = S2 + (N2minus > N2), Nr = N };
     Base r;
@@ -2199,52 +2241,52 @@ public:
 #pragma GCC diagnostic pop
 #endif
   // Arithmetic prefix increment, decrement ----------------------------------
-  ac_int &operator ++() {
+  HD inline ac_int &operator ++() {
     Base::increment();
     bit_adjust();
     return *this;
   }
-  ac_int &operator --() {
+  HD inline ac_int &operator --() {
     Base::decrement();
     bit_adjust();
     return *this;
   }
   // Arithmetic postfix increment, decrement ---------------------------------
-  const ac_int operator ++(int) {
+  HD inline const ac_int operator ++(int) {
     ac_int t = *this;
     Base::increment();
     bit_adjust();
     return t;
   }
-  const ac_int operator --(int) {
+  HD inline const ac_int operator --(int) {
     ac_int t = *this;
     Base::decrement();
     bit_adjust();
     return t;
   }
   // Arithmetic Unary --------------------------------------------------------
-  ac_int operator +() const {
+  HD inline ac_int operator +() const {
     return *this;
   }
-  typename rt_unary::neg operator -() const {
+  HD inline typename rt_unary::neg operator -() const {
     typename rt_unary::neg r;
     Base::neg(r);
     r.bit_adjust();
     return r;
   }
   // ! ------------------------------------------------------------------------
-  bool operator ! () const {
+  HD inline bool operator ! () const {
     return Base::equal_zero();
   }
 
   // Bitwise (arithmetic) unary: complement  -----------------------------
-  ac_int<W+!S, true> operator ~() const {
+  HD inline ac_int<W+!S, true> operator ~() const {
     ac_int<W+!S, true> r;
     Base::bitwise_complement(r);
     return r;
   }
   // Bitwise (non-arithmetic) bit_complement  -----------------------------
-  ac_int<W, false> bit_complement() const {
+  HD inline ac_int<W, false> bit_complement() const {
     ac_int<W, false> r;
     Base::bitwise_complement(r);
     r.bit_adjust();
@@ -2252,26 +2294,26 @@ public:
   }
   // Bitwise (arithmetic): and, or, xor ----------------------------------
   template<int W2, bool S2>
-  typename rt<W2,S2>::logic operator & ( const ac_int<W2,S2> &op2) const {
+  HD inline typename rt<W2,S2>::logic operator & ( const ac_int<W2,S2> &op2) const {
     typename rt<W2,S2>::logic r;
     Base::bitwise_and(op2, r);
     return r;
   }
   template<int W2, bool S2>
-  typename rt<W2,S2>::logic operator | ( const ac_int<W2,S2> &op2) const {
+  HD inline typename rt<W2,S2>::logic operator | ( const ac_int<W2,S2> &op2) const {
     typename rt<W2,S2>::logic r;
     Base::bitwise_or(op2, r);
     return r;
   }
   template<int W2, bool S2>
-  typename rt<W2,S2>::logic operator ^ ( const ac_int<W2,S2> &op2) const {
+  HD inline typename rt<W2,S2>::logic operator ^ ( const ac_int<W2,S2> &op2) const {
     typename rt<W2,S2>::logic r;
     Base::bitwise_xor(op2, r);
     return r;
   }
   // Bitwise assign (not arithmetic): and, or, xor ----------------------------
   template<int W2, bool S2>
-  ac_int &operator &= ( const ac_int<W2,S2> &op2 ) {
+  HD inline ac_int &operator &= ( const ac_int<W2,S2> &op2 ) {
     Base r;
     Base::bitwise_and(op2, r);
     Base::operator=(r);
@@ -2279,7 +2321,7 @@ public:
     return *this;
   }
   template<int W2, bool S2>
-  ac_int &operator |= ( const ac_int<W2,S2> &op2 ) {
+  HD inline ac_int &operator |= ( const ac_int<W2,S2> &op2 ) {
     Base r;
     Base::bitwise_or(op2, r);
     Base::operator=(r);
@@ -2287,7 +2329,7 @@ public:
     return *this;
   }
   template<int W2, bool S2>
-  ac_int &operator ^= ( const ac_int<W2,S2> &op2 ) {
+  HD inline ac_int &operator ^= ( const ac_int<W2,S2> &op2 ) {
     Base r;
     Base::bitwise_xor(op2, r);
     Base::operator=(r);
@@ -2296,28 +2338,28 @@ public:
   }
   // Shift (result constrained by left operand) -------------------------------
   template<int W2>
-  ac_int operator << ( const ac_int<W2,true> &op2 ) const {
+  HD inline ac_int operator << ( const ac_int<W2,true> &op2 ) const {
     ac_int r;
     Base::shift_l2(op2.to_int(), r);
     r.bit_adjust();
     return r;
   }
   template<int W2>
-  ac_int operator << ( const ac_int<W2,false> &op2 ) const {
+  HD inline ac_int operator << ( const ac_int<W2,false> &op2 ) const {
     ac_int r;
     Base::shift_l(op2.to_uint(), r);
     r.bit_adjust();
     return r;
   }
   template<int W2>
-  ac_int operator >> ( const ac_int<W2,true> &op2 ) const {
+  HD inline ac_int operator >> ( const ac_int<W2,true> &op2 ) const {
     ac_int r;
     Base::shift_r2(op2.to_int(), r);
     r.bit_adjust();
     return r;
   }
   template<int W2>
-  ac_int operator >> ( const ac_int<W2,false> &op2 ) const {
+  HD inline ac_int operator >> ( const ac_int<W2,false> &op2 ) const {
     ac_int r;
     Base::shift_r(op2.to_uint(), r);
     r.bit_adjust();
@@ -2325,7 +2367,7 @@ public:
   }
   // Shift assign ------------------------------------------------------------
   template<int W2>
-  ac_int &operator <<= ( const ac_int<W2,true> &op2 ) {
+  HD inline ac_int &operator <<= ( const ac_int<W2,true> &op2 ) {
     Base r;
     Base::shift_l2(op2.to_int(), r);
     Base::operator=(r);
@@ -2333,7 +2375,7 @@ public:
     return *this;
   }
   template<int W2>
-  ac_int &operator <<= ( const ac_int<W2,false> &op2 ) {
+  HD inline ac_int &operator <<= ( const ac_int<W2,false> &op2 ) {
     Base r;
     Base::shift_l(op2.to_uint(), r);
     Base::operator=(r);
@@ -2341,7 +2383,7 @@ public:
     return *this;
   }
   template<int W2>
-  ac_int &operator >>= ( const ac_int<W2,true> &op2 ) {
+  HD inline ac_int &operator >>= ( const ac_int<W2,true> &op2 ) {
     Base r;
     Base::shift_r2(op2.to_int(), r);
     Base::operator=(r);
@@ -2349,7 +2391,7 @@ public:
     return *this;
   }
   template<int W2>
-  ac_int &operator >>= ( const ac_int<W2,false> &op2 ) {
+  HD inline ac_int &operator >>= ( const ac_int<W2,false> &op2 ) {
     Base r;
     Base::shift_r(op2.to_uint(), r);
     Base::operator=(r);
@@ -2358,33 +2400,33 @@ public:
   }
   // Relational ---------------------------------------------------------------
   template<int W2, bool S2>
-  bool operator == ( const ac_int<W2,S2> &op2) const {
+  HD inline bool operator == ( const ac_int<W2,S2> &op2) const {
     return Base::equal(op2);
   }
   template<int W2, bool S2>
-  bool operator != ( const ac_int<W2,S2> &op2) const {
+  HD inline bool operator != ( const ac_int<W2,S2> &op2) const {
     return !Base::equal(op2);
   }
   template<int W2, bool S2>
-  bool operator < ( const ac_int<W2,S2> &op2) const {
+  HD inline bool operator < ( const ac_int<W2,S2> &op2) const {
     return Base::less_than(op2);
   }
   template<int W2, bool S2>
-  bool operator >= ( const ac_int<W2,S2> &op2) const {
+  HD inline bool operator >= ( const ac_int<W2,S2> &op2) const {
     return !Base::less_than(op2);
   }
   template<int W2, bool S2>
-  bool operator > ( const ac_int<W2,S2> &op2) const {
+  HD inline bool operator > ( const ac_int<W2,S2> &op2) const {
     return Base::greater_than(op2);
   }
   template<int W2, bool S2>
-  bool operator <= ( const ac_int<W2,S2> &op2) const {
+  HD inline bool operator <= ( const ac_int<W2,S2> &op2) const {
     return !Base::greater_than(op2);
   }
 
   // Bit and Slice Select -----------------------------------------------------
   template<int WS, int WX, bool SX>
-  inline const ac_int<WS,S> slc(const ac_int<WX,SX> &index) const {
+  HD inline const ac_int<WS,S> slc(const ac_int<WX,SX> &index) const {
     ac_int<WS,S> r;
     AC_ASSERT(index.to_int() >= 0, "Attempting to read slc with negative indeces");
     unsigned uindex = ac_int<WX-SX, false>(index).to_uint();
@@ -2394,7 +2436,7 @@ public:
   }
 
   template<int WS>
-  inline const ac_int<WS,S> slc(signed index) const {
+  HD inline const ac_int<WS,S> slc(signed index) const {
     ac_int<WS,S> r;
     AC_ASSERT(index >= 0, "Attempting to read slc with negative indeces");
     unsigned uindex = index & ((unsigned)~0 >> 1);
@@ -2403,7 +2445,7 @@ public:
     return r;
   }
   template<int WS>
-  inline const ac_int<WS,S> slc(unsigned uindex) const {
+  HD inline const ac_int<WS,S> slc(unsigned uindex) const {
     ac_int<WS,S> r;
     Base::shift_r(uindex, r);
     r.bit_adjust();
@@ -2411,7 +2453,7 @@ public:
   }
 
   template<int W2, bool S2, int WX, bool SX>
-  inline ac_int &set_slc(const ac_int<WX,SX> lsb, const ac_int<W2,S2> &slc) {
+  HD inline ac_int &set_slc(const ac_int<WX,SX> lsb, const ac_int<W2,S2> &slc) {
     AC_ASSERT(lsb.to_int() + W2 <= W && lsb.to_int() >= 0, "Out of bounds set_slc");
     if(W == W2)
       Base::operator =(slc);
@@ -2423,7 +2465,7 @@ public:
     return *this;
   }
   template<int W2, bool S2>
-  inline ac_int &set_slc(signed lsb, const ac_int<W2,S2> &slc) {
+  HD inline ac_int &set_slc(signed lsb, const ac_int<W2,S2> &slc) {
     AC_ASSERT(lsb + W2 <= W && lsb >= 0, "Out of bounds set_slc");
     if(W == W2)
       Base::operator =(slc);
@@ -2435,7 +2477,7 @@ public:
     return *this;
   }
   template<int W2, bool S2>
-  inline ac_int &set_slc(unsigned ulsb, const ac_int<W2,S2> &slc) {
+  HD inline ac_int &set_slc(unsigned ulsb, const ac_int<W2,S2> &slc) {
     AC_ASSERT(ulsb + W2 <= W, "Out of bounds set_slc");
     if(W == W2)
       Base::operator =(slc);
@@ -2446,7 +2488,7 @@ public:
   }
 
   template<int Msb, int Lsb>
-  inline ac::sliceref<Msb-Lsb+1,Lsb,Msb==W-1,S> range() {
+  HD inline ac::sliceref<Msb-Lsb+1,Lsb,Msb==W-1,S> range() {
     #if __cplusplus > 199711L
     static_assert(Msb-Lsb+1 > 0, "Range length not positive: MSB < LSB");
     static_assert(Lsb >= 0, "LSB is negative");
@@ -2462,13 +2504,13 @@ public:
     ac_int &d_bv;
     unsigned d_index;
   public:
-    ac_bitref( ac_int *bv, unsigned index=0 ) : d_bv(*bv), d_index(index) {}
-    operator bool () const { return (d_index < W) ? (d_bv.v[d_index>>5]>>(d_index&31) & 1) : 0; }
+    HD inline ac_bitref( ac_int *bv, unsigned index=0 ) : d_bv(*bv), d_index(index) {}
+    HD inline operator bool () const { return (d_index < W) ? (d_bv.v[d_index>>5]>>(d_index&31) & 1) : 0; }
 
     template<int W2, bool S2>
-    operator ac_int<W2,S2> () const { return operator bool (); }
+    HD inline operator ac_int<W2,S2> () const { return operator bool (); }
 
-    inline ac_bitref operator = ( int val ) {
+    HD inline ac_bitref operator = ( int val ) {
       // lsb of int (val&1) is written to bit
       if(d_index < W) {
         int *pval = &d_bv.v[d_index>>5];
@@ -2478,20 +2520,20 @@ public:
       return *this;
     }
     template<int W2, bool S2>
-    inline ac_bitref operator = ( const ac_int<W2,S2> &val ) {
+    HD inline ac_bitref operator = ( const ac_int<W2,S2> &val ) {
       return operator =(val.to_int());
     }
-    inline ac_bitref operator = ( const ac_bitref &val ) {
+    HD inline ac_bitref operator = ( const ac_bitref &val ) {
       return operator =((int) (bool) val);
     }
   };
 
-  ac_bitref operator [] ( unsigned int uindex) {
+  HD inline ac_bitref operator [] ( unsigned int uindex) {
     AC_ASSERT(uindex < W, "Attempting to read bit beyond MSB");
     ac_bitref bvh( this, uindex );
     return bvh;
   }
-  ac_bitref operator [] ( int index) {
+  HD inline ac_bitref operator [] ( int index) {
     AC_ASSERT(index >= 0, "Attempting to read bit with negative index");
     unsigned uindex = index & ((unsigned)~0 >> 1);
     AC_ASSERT(uindex < W, "Attempting to read bit beyond MSB");
@@ -2499,25 +2541,25 @@ public:
     return bvh;
   }
   template<int W2, bool S2>
-  ac_bitref operator [] ( const ac_int<W2,S2> &index) {
+  HD inline ac_bitref operator [] ( const ac_int<W2,S2> &index) {
     AC_ASSERT(index.to_int() >= 0, "Attempting to read bit with negative index");
     unsigned uindex = ac_int<W2-S2,false>(index).to_uint();
     AC_ASSERT(uindex < W, "Attempting to read bit beyond MSB");
     ac_bitref bvh( this, uindex );
     return bvh;
   }
-  bool operator [] ( unsigned int uindex) const {
+  HD inline bool operator [] ( unsigned int uindex) const {
     AC_ASSERT(uindex < W, "Attempting to read bit beyond MSB");
     return (uindex < W) ? (Base::v[uindex>>5]>>(uindex&31) & 1) : 0;
   }
-  bool operator [] ( int index) const {
+  HD inline bool operator [] ( int index) const {
     AC_ASSERT(index >= 0, "Attempting to read bit with negative index");
     unsigned uindex = index & ((unsigned)~0 >> 1);
     AC_ASSERT(uindex < W, "Attempting to read bit beyond MSB");
     return (uindex < W) ? (Base::v[uindex>>5]>>(uindex&31) & 1) : 0;
   }
   template<int W2, bool S2>
-  bool operator [] ( const ac_int<W2,S2> &index) const {
+  HD inline bool operator [] ( const ac_int<W2,S2> &index) const {
     AC_ASSERT(index.to_int() >= 0, "Attempting to read bit with negative index");
     unsigned uindex = ac_int<W2-S2,false>(index).to_uint();
     AC_ASSERT(uindex < W, "Attempting to read bit beyond MSB");
@@ -2543,13 +2585,13 @@ public:
   bool normalize_RME(ac_int<WE,SE> &exp) {
     return normalize_private(exp, true);
   }
-  bool and_reduce() const {
+  HD inline bool and_reduce() const {
     return ac_private::iv_equal_ones_to<W,N>(Base::v);
   }
-  bool or_reduce() const {
+  HD inline bool or_reduce() const {
     return !Base::equal_zero();
   }
-  bool xor_reduce() const {
+  HD inline bool xor_reduce() const {
     unsigned r = Base::v[N-1];
     if(S) {
       const unsigned rem = (32-W)&31;
@@ -2574,7 +2616,7 @@ public:
     return r&1;
   }
 
-  inline void bit_fill_hex(const char *str) {
+  HD inline void bit_fill_hex(const char *str) {
     // Zero Pads if str is too short, throws ms bits away if str is too long
     // Asserts if anything other than 0-9a-fA-F is encountered
     ac_int<W,S> res = 0;
@@ -2599,7 +2641,7 @@ public:
   }
 
   template<int Na>
-  inline void bit_fill(const int (&ivec)[Na], bool bigendian=true) {
+  HD inline void bit_fill(const int (&ivec)[Na], bool bigendian=true) {
     // bit_fill from integer vector
     //   if W > N*32, missing most significant bits are zeroed
     //   if W < N*32, additional bits in ivec are ignored (no overflow checking)
@@ -2685,57 +2727,57 @@ namespace ac_private {
 
 // Specializations for constructors on integers that bypass bit adjusting
 //  and are therefore more efficient
-template<> inline ac_int<1,true>::ac_int( bool b ) { v[0] = b ? -1 : 0; }
+template<> HD inline ac_int<1,true>::ac_int( bool b ) { v[0] = b ? -1 : 0; }
 
-template<> inline ac_int<1,false>::ac_int( bool b ) { v[0] = b; }
-template<> inline ac_int<1,false>::ac_int( signed char b ) { v[0] = b&1; }
-template<> inline ac_int<1,false>::ac_int( unsigned char b ) { v[0] = b&1; }
-template<> inline ac_int<1,false>::ac_int( signed short b ) { v[0] = b&1; }
-template<> inline ac_int<1,false>::ac_int( unsigned short b ) { v[0] = b&1; }
-template<> inline ac_int<1,false>::ac_int( signed int b ) { v[0] = b&1; }
-template<> inline ac_int<1,false>::ac_int( unsigned int b ) { v[0] = b&1; }
-template<> inline ac_int<1,false>::ac_int( signed long b ) { v[0] = b&1; }
-template<> inline ac_int<1,false>::ac_int( unsigned long b ) { v[0] = b&1; }
-template<> inline ac_int<1,false>::ac_int( Ulong b ) { v[0] = (int) b&1; }
-template<> inline ac_int<1,false>::ac_int( Slong b ) { v[0] = (int) b&1; }
+template<> HD inline ac_int<1,false>::ac_int( bool b ) { v[0] = b; }
+template<> HD inline ac_int<1,false>::ac_int( signed char b ) { v[0] = b&1; }
+template<> HD inline ac_int<1,false>::ac_int( unsigned char b ) { v[0] = b&1; }
+template<> HD inline ac_int<1,false>::ac_int( signed short b ) { v[0] = b&1; }
+template<> HD inline ac_int<1,false>::ac_int( unsigned short b ) { v[0] = b&1; }
+template<> HD inline ac_int<1,false>::ac_int( signed int b ) { v[0] = b&1; }
+template<> HD inline ac_int<1,false>::ac_int( unsigned int b ) { v[0] = b&1; }
+template<> HD inline ac_int<1,false>::ac_int( signed long b ) { v[0] = b&1; }
+template<> HD inline ac_int<1,false>::ac_int( unsigned long b ) { v[0] = b&1; }
+template<> HD inline ac_int<1,false>::ac_int( Ulong b ) { v[0] = (int) b&1; }
+template<> HD inline ac_int<1,false>::ac_int( Slong b ) { v[0] = (int) b&1; }
 
-template<> inline ac_int<8,true>::ac_int( bool b ) { v[0] = b; }
-template<> inline ac_int<8,false>::ac_int( bool b ) { v[0] = b; }
-template<> inline ac_int<8,true>::ac_int( signed char b ) { v[0] = b; }
-template<> inline ac_int<8,false>::ac_int( unsigned char b ) { v[0] = b; }
-template<> inline ac_int<8,true>::ac_int( unsigned char b ) { v[0] = (signed char) b; }
-template<> inline ac_int<8,false>::ac_int( signed char b ) { v[0] = (unsigned char) b; }
+template<> HD inline ac_int<8,true>::ac_int( bool b ) { v[0] = b; }
+template<> HD inline ac_int<8,false>::ac_int( bool b ) { v[0] = b; }
+template<> HD inline ac_int<8,true>::ac_int( signed char b ) { v[0] = b; }
+template<> HD inline ac_int<8,false>::ac_int( unsigned char b ) { v[0] = b; }
+template<> HD inline ac_int<8,true>::ac_int( unsigned char b ) { v[0] = (signed char) b; }
+template<> HD inline ac_int<8,false>::ac_int( signed char b ) { v[0] = (unsigned char) b; }
 
-template<> inline ac_int<16,true>::ac_int( bool b ) { v[0] = b; }
-template<> inline ac_int<16,false>::ac_int( bool b ) { v[0] = b; }
-template<> inline ac_int<16,true>::ac_int( signed char b ) { v[0] = b; }
-template<> inline ac_int<16,false>::ac_int( unsigned char b ) { v[0] = b; }
-template<> inline ac_int<16,true>::ac_int( unsigned char b ) { v[0] = b; }
-template<> inline ac_int<16,false>::ac_int( signed char b ) { v[0] = (unsigned short) b; }
-template<> inline ac_int<16,true>::ac_int( signed short b ) { v[0] = b; }
-template<> inline ac_int<16,false>::ac_int( unsigned short b ) { v[0] = b; }
-template<> inline ac_int<16,true>::ac_int( unsigned short b ) { v[0] = (signed short) b; }
-template<> inline ac_int<16,false>::ac_int( signed short b ) { v[0] = (unsigned short) b; }
+template<> HD inline ac_int<16,true>::ac_int( bool b ) { v[0] = b; }
+template<> HD inline ac_int<16,false>::ac_int( bool b ) { v[0] = b; }
+template<> HD inline ac_int<16,true>::ac_int( signed char b ) { v[0] = b; }
+template<> HD inline ac_int<16,false>::ac_int( unsigned char b ) { v[0] = b; }
+template<> HD inline ac_int<16,true>::ac_int( unsigned char b ) { v[0] = b; }
+template<> HD inline ac_int<16,false>::ac_int( signed char b ) { v[0] = (unsigned short) b; }
+template<> HD inline ac_int<16,true>::ac_int( signed short b ) { v[0] = b; }
+template<> HD inline ac_int<16,false>::ac_int( unsigned short b ) { v[0] = b; }
+template<> HD inline ac_int<16,true>::ac_int( unsigned short b ) { v[0] = (signed short) b; }
+template<> HD inline ac_int<16,false>::ac_int( signed short b ) { v[0] = (unsigned short) b; }
 
-template<> inline ac_int<32,true>::ac_int( signed int b ) { v[0] = b; }
-template<> inline ac_int<32,true>::ac_int( unsigned int b ) { v[0] = b; }
-template<> inline ac_int<32,false>::ac_int( signed int b ) { v[0] = b; v[1] = 0;}
-template<> inline ac_int<32,false>::ac_int( unsigned int b ) { v[0] = b; v[1] = 0;}
+template<> HD inline ac_int<32,true>::ac_int( signed int b ) { v[0] = b; }
+template<> HD inline ac_int<32,true>::ac_int( unsigned int b ) { v[0] = b; }
+template<> HD inline ac_int<32,false>::ac_int( signed int b ) { v[0] = b; v[1] = 0;}
+template<> HD inline ac_int<32,false>::ac_int( unsigned int b ) { v[0] = b; v[1] = 0;}
 
-template<> inline ac_int<32,true>::ac_int( Slong b ) { v[0] = (int) b; }
-template<> inline ac_int<32,true>::ac_int( Ulong b ) { v[0] = (int) b; }
-template<> inline ac_int<32,false>::ac_int( Slong b ) { v[0] = (int) b; v[1] = 0;}
-template<> inline ac_int<32,false>::ac_int( Ulong b ) { v[0] = (int) b; v[1] = 0;}
+template<> HD inline ac_int<32,true>::ac_int( Slong b ) { v[0] = (int) b; }
+template<> HD inline ac_int<32,true>::ac_int( Ulong b ) { v[0] = (int) b; }
+template<> HD inline ac_int<32,false>::ac_int( Slong b ) { v[0] = (int) b; v[1] = 0;}
+template<> HD inline ac_int<32,false>::ac_int( Ulong b ) { v[0] = (int) b; v[1] = 0;}
 
-template<> inline ac_int<64,true>::ac_int( Slong b ) { v[0] = (int) b; v[1] = (int) (b >> 32); }
-template<> inline ac_int<64,true>::ac_int( Ulong b ) { v[0] = (int) b; v[1] = (int) (b >> 32);}
-template<> inline ac_int<64,false>::ac_int( Slong b ) { v[0] = (int) b; v[1] = (int) ((Ulong) b >> 32); v[2] = 0; }
-template<> inline ac_int<64,false>::ac_int( Ulong b ) { v[0] = (int) b; v[1] = (int) (b >> 32); v[2] = 0; }
+template<> HD inline ac_int<64,true>::ac_int( Slong b ) { v[0] = (int) b; v[1] = (int) (b >> 32); }
+template<> HD inline ac_int<64,true>::ac_int( Ulong b ) { v[0] = (int) b; v[1] = (int) (b >> 32);}
+template<> HD inline ac_int<64,false>::ac_int( Slong b ) { v[0] = (int) b; v[1] = (int) ((Ulong) b >> 32); v[2] = 0; }
+template<> HD inline ac_int<64,false>::ac_int( Ulong b ) { v[0] = (int) b; v[1] = (int) (b >> 32); v[2] = 0; }
 
 // Stream --------------------------------------------------------------------
 
 template<int W, bool S>
-inline std::ostream& operator << (std::ostream &os, const ac_int<W,S> &x) {
+HD inline std::ostream& operator << (std::ostream &os, const ac_int<W,S> &x) {
 #ifndef __SYNTHESIS__
   if ((os.flags() & std::ios::hex) != 0) {
     os << x.to_string(AC_HEX);
@@ -2752,27 +2794,27 @@ inline std::ostream& operator << (std::ostream &os, const ac_int<W,S> &x) {
 
 #define BIN_OP_WITH_INT(BIN_OP, C_TYPE, WI, SI, RTYPE)  \
   template<int W, bool S> \
-  inline typename ac_int<WI,SI>::template rt<W,S>::RTYPE operator BIN_OP ( C_TYPE i_op, const ac_int<W,S> &op) {  \
+  HD inline typename ac_int<WI,SI>::template rt<W,S>::RTYPE operator BIN_OP ( C_TYPE i_op, const ac_int<W,S> &op) {  \
     return ac_int<WI,SI>(i_op).operator BIN_OP (op);  \
   } \
   template<int W, bool S>   \
-  inline typename ac_int<W,S>::template rt<WI,SI>::RTYPE operator BIN_OP ( const ac_int<W,S> &op, C_TYPE i_op) {  \
+  HD inline typename ac_int<W,S>::template rt<WI,SI>::RTYPE operator BIN_OP ( const ac_int<W,S> &op, C_TYPE i_op) {  \
     return op.operator BIN_OP (ac_int<WI,SI>(i_op));  \
   }
 
 #define REL_OP_WITH_INT(REL_OP, C_TYPE, W2, S2)  \
   template<int W, bool S>   \
-  inline bool operator REL_OP ( const ac_int<W,S> &op, C_TYPE op2) {  \
+  HD inline bool operator REL_OP ( const ac_int<W,S> &op, C_TYPE op2) {  \
     return op.operator REL_OP (ac_int<W2,S2>(op2));  \
   }  \
   template<int W, bool S> \
-  inline bool operator REL_OP ( C_TYPE op2, const ac_int<W,S> &op) {  \
+  HD inline bool operator REL_OP ( C_TYPE op2, const ac_int<W,S> &op) {  \
     return ac_int<W2,S2>(op2).operator REL_OP (op);  \
   }
 
 #define ASSIGN_OP_WITH_INT(ASSIGN_OP, C_TYPE, W2, S2)  \
   template<int W, bool S>   \
-  inline ac_int<W,S> &operator ASSIGN_OP ( ac_int<W,S> &op, C_TYPE op2) {  \
+  HD inline ac_int<W,S> &operator ASSIGN_OP ( ac_int<W,S> &op, C_TYPE op2) {  \
     return op.operator ASSIGN_OP (ac_int<W2,S2>(op2));  \
   }
 
@@ -2837,7 +2879,7 @@ namespace ac {
   // Functions to fill bits
 
   template<typename T>
-  inline T bit_fill_hex(const char *str) {
+  HD inline T bit_fill_hex(const char *str) {
     T res;
     res.bit_fill_hex(str);
     return res;
@@ -2847,7 +2889,7 @@ namespace ac {
   //   example:
   //   ac_int<80,false> x = ac::bit_fill< ac_int<80,false> > ((int [3]) {0xffffa987, 0x6543210f, 0xedcba987 });
   template<typename T, int N>
-  inline T bit_fill(const int (&ivec)[N], bool bigendian=true) {
+  HD inline T bit_fill(const int (&ivec)[N], bool bigendian=true) {
     T res;
     res.bit_fill(ivec, bigendian);
     return res;
@@ -3025,25 +3067,25 @@ using namespace ac_intN;
 
 // Global templatized functions for easy initialization to special values
 template<ac_special_val V, int W, bool S>
-inline ac_int<W,S> value(ac_int<W,S>) {
+HD inline ac_int<W,S> value(ac_int<W,S>) {
   ac_int<W,S> r;
   return r.template set_val<V>();
 }
 // forward declaration, otherwise GCC errors when calling init_array
 template<ac_special_val V, int W, int I, bool S, ac_q_mode Q, ac_o_mode O>
-inline ac_fixed<W,I,S,Q,O> value(ac_fixed<W,I,S,Q,O>);
+HD inline ac_fixed<W,I,S,Q,O> value(ac_fixed<W,I,S,Q,O>);
 
 #define SPECIAL_VAL_FOR_INTS_DC(C_TYPE, WI, SI) \
-template<> inline C_TYPE value<AC_VAL_DC>(C_TYPE) { C_TYPE x; return x; }
+template<> HD inline C_TYPE value<AC_VAL_DC>(C_TYPE) { C_TYPE x; return x; }
 
 // -- C int types -----------------------------------------------------------------
 #define SPECIAL_VAL_FOR_INTS(C_TYPE, WI, SI) \
-template<ac_special_val val> inline C_TYPE value(C_TYPE); \
-template<> inline C_TYPE value<AC_VAL_0>(C_TYPE) { return (C_TYPE)0; } \
+template<ac_special_val val> HD inline C_TYPE value(C_TYPE); \
+template<> HD inline C_TYPE value<AC_VAL_0>(C_TYPE) { return (C_TYPE)0; } \
 SPECIAL_VAL_FOR_INTS_DC(C_TYPE, WI, SI) \
-template<> inline C_TYPE value<AC_VAL_QUANTUM>(C_TYPE) { return (C_TYPE)1; } \
-template<> inline C_TYPE value<AC_VAL_MAX>(C_TYPE) { return (C_TYPE)(SI ? ~(((C_TYPE) 1) << (WI-1)) : (C_TYPE) -1); } \
-template<> inline C_TYPE value<AC_VAL_MIN>(C_TYPE) { return (C_TYPE)(SI ? ((C_TYPE) 1) << (WI-1) : (C_TYPE) 0); }
+template<> HD inline C_TYPE value<AC_VAL_QUANTUM>(C_TYPE) { return (C_TYPE)1; } \
+template<> HD inline C_TYPE value<AC_VAL_MAX>(C_TYPE) { return (C_TYPE)(SI ? ~(((C_TYPE) 1) << (WI-1)) : (C_TYPE) -1); } \
+template<> HD inline C_TYPE value<AC_VAL_MIN>(C_TYPE) { return (C_TYPE)(SI ? ((C_TYPE) 1) << (WI-1) : (C_TYPE) 0); }
 
 SPECIAL_VAL_FOR_INTS(bool, 1, false)
 SPECIAL_VAL_FOR_INTS(char, 8, true)
@@ -3060,7 +3102,7 @@ SPECIAL_VAL_FOR_INTS(Ulong, 64, false)
 
 #define INIT_ARRAY_SPECIAL_VAL_FOR_INTS(C_TYPE) \
   template<ac_special_val V> \
-  inline bool init_array(C_TYPE *a, int n) { \
+  HD inline bool init_array(C_TYPE *a, int n) { \
     C_TYPE t = value<V>((C_TYPE) 0); \
     for(int i=0; i < n; i++) \
       a[i] = t; \
@@ -3071,7 +3113,7 @@ namespace ac {
 // PUBLIC FUNCTIONS
 // function to initialize (or uninitialize) arrays
   template<ac_special_val V, int W, bool S>
-  inline bool init_array(ac_int<W,S> *a, int n) {
+  HD inline bool init_array(ac_int<W,S> *a, int n) {
     ac_int<W,S> t;
     t.template set_val<V>();
     for(int i=0; i < n; i++)

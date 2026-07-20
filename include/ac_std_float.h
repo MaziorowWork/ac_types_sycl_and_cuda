@@ -80,6 +80,29 @@ Overview: this header defines three classes
 
 #ifndef __AC_STD_FLOAT_H
 #define __AC_STD_FLOAT_H
+
+#if defined(__CUDACC__)
+  #ifndef EM_DEV
+  #define EM_DEV __device__
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM __device__ inline const
+  #endif
+  #ifndef HD
+  #define HD __host__ __device__
+  #endif
+#else
+  #ifndef EM_DEV
+  #define EM_DEV
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM inline constexpr
+  #endif
+  #ifndef HD
+  #define HD
+  #endif
+#endif
+
 #include <ac_float.h>
 #include <cstring>
 // Inclusion of cmath undefs all macros such as signbit etc that some parsers may define for C
@@ -291,67 +314,67 @@ namespace __AC_NAMESPACE {
 #endif
 
 namespace ac {
-  inline void copy_bits(float a, float *b) { *b = a; }
-  inline void copy_bits(double a, double *b) { *b = a; }
+  HD inline void copy_bits(float a, float *b) { *b = a; }
+  HD inline void copy_bits(double a, double *b) { *b = a; }
 
-  inline void copy_bits(short a, short *b) { *b = a; }
-  inline void copy_bits(const ac_int<16,true> &a, short *b) { *b = (short) a.to_int(); }
-  inline void copy_bits(short a, ac_int<16,true> *b) { *b = ac_int<16,true>(a); }
-  inline void copy_bits(int a, int *b) { *b = a; }
-  inline void copy_bits(const ac_int<32,true> &a, int *b) { *b = a.to_int(); }
-  inline void copy_bits(int a, ac_int<32,true> *b) { *b = ac_int<32,true>(a); }
-  inline void copy_bits(long long a, long long *b) { *b = a; }
-  inline void copy_bits(const ac_int<64,true> &a, long long *b) { *b = a.to_int64(); }
-  inline void copy_bits(long long a, ac_int<64,true> *b) { *b = ac_int<64,true>(a); }
-  inline void copy_bits(const long long a[2], long long (*b)[2]) {
+  HD inline void copy_bits(short a, short *b) { *b = a; }
+  HD inline void copy_bits(const ac_int<16,true> &a, short *b) { *b = (short) a.to_int(); }
+  HD inline void copy_bits(short a, ac_int<16,true> *b) { *b = ac_int<16,true>(a); }
+  HD inline void copy_bits(int a, int *b) { *b = a; }
+  HD inline void copy_bits(const ac_int<32,true> &a, int *b) { *b = a.to_int(); }
+  HD inline void copy_bits(int a, ac_int<32,true> *b) { *b = ac_int<32,true>(a); }
+  HD inline void copy_bits(long long a, long long *b) { *b = a; }
+  HD inline void copy_bits(const ac_int<64,true> &a, long long *b) { *b = a.to_int64(); }
+  HD inline void copy_bits(long long a, ac_int<64,true> *b) { *b = ac_int<64,true>(a); }
+  HD inline void copy_bits(const long long a[2], long long (*b)[2]) {
     (*b)[0] = a[0];
     (*b)[1] = a[1];
   }
-  inline void copy_bits(const ac_int<128,true> &a, long long (*b)[2]) {
+  HD inline void copy_bits(const ac_int<128,true> &a, long long (*b)[2]) {
     (*b)[0] = a.to_int64();
     (*b)[1] = a.slc<64>(64).to_int64();
   }
-  inline void copy_bits(const long long a[2], ac_int<128,true> *b) {
+  HD inline void copy_bits(const long long a[2], ac_int<128,true> *b) {
     *b = 0;
     b->set_slc(0,ac_int<64,true>(a[0]));
     b->set_slc(64,ac_int<64,true>(a[1]));
   }
-  inline void copy_bits(const long long a[4], long long (*b)[4]) {
+  HD inline void copy_bits(const long long a[4], long long (*b)[4]) {
     (*b)[0] = a[0];
     (*b)[1] = a[1];
     (*b)[2] = a[2];
     (*b)[3] = a[3];
   }
-  inline void copy_bits(const ac_int<256,true> &a, long long (*b)[4]) {
+  HD inline void copy_bits(const ac_int<256,true> &a, long long (*b)[4]) {
     (*b)[0] = a.to_int64();
     (*b)[1] = a.slc<64>(64).to_int64();
     (*b)[2] = a.slc<64>(128).to_int64();
     (*b)[3] = a.slc<64>(192).to_int64();
   }
-  inline void copy_bits(const long long a[4], ac_int<256,true> *b) {
+  HD inline void copy_bits(const long long a[4], ac_int<256,true> *b) {
     *b = 0;
     b->set_slc(0,ac_int<64,true>(a[0]));
     b->set_slc(64,ac_int<64,true>(a[1]));
     b->set_slc(128,ac_int<64,true>(a[2]));
     b->set_slc(192,ac_int<64,true>(a[3]));
   }
-  inline void copy_bits(float f, int *x);
-  inline void copy_bits(double f, long long *x);
-  inline void copy_bits(int x, float *f);
-  inline void copy_bits(long long x, double *f);
+  HD inline void copy_bits(float f, int *x);
+  HD inline void copy_bits(double f, long long *x);
+  HD inline void copy_bits(int x, float *f);
+  HD inline void copy_bits(long long x, double *f);
 
-  inline void copy_bits(float f, ac_int<32,true> *x) {
+  HD inline void copy_bits(float f, ac_int<32,true> *x) {
     int x_i;
     copy_bits(f, &x_i);
     *x = x_i;
   }
-  inline void copy_bits(double f, ac_int<64,true> *x) {
+  HD inline void copy_bits(double f, ac_int<64,true> *x) {
     long long x_i;
     copy_bits(f, &x_i);
     *x = x_i;
   }
-  inline void copy_bits(const ac_int<32,true> &x, float *f) { copy_bits(x.to_int(), f); }
-  inline void copy_bits(const ac_int<64,true> &x, double *f) { copy_bits(x.to_int64(), f); }
+  HD inline void copy_bits(const ac_int<32,true> &x, float *f) { copy_bits(x.to_int(), f); }
+  HD inline void copy_bits(const ac_int<64,true> &x, double *f) { copy_bits(x.to_int64(), f); }
 }
 
 enum ac_ieee_float_format { binary16, binary32, binary64, binary128, binary256};
@@ -836,7 +859,7 @@ public:
     ac::copy_bits(t.d, &f);
     return f;
   }
-  inline static std::string type_name() {
+  HD inline static std::string type_name() {
     std::string r = "ac_std_float<";
     r += ac_int<32,true>(W).to_string(AC_DEC);
     r += ",";
@@ -1493,7 +1516,7 @@ public:
 };
 
 template<int W, int E>
-inline std::ostream& operator << (std::ostream &os, const ac_std_float<W,E> &x) {
+HD inline std::ostream& operator << (std::ostream &os, const ac_std_float<W,E> &x) {
   // for now just print the raw ac_int for it
 #ifndef __SYNTHESIS__
   if ((os.flags() & std::ios::hex) != 0) {
@@ -1516,23 +1539,23 @@ inline std::ostream& operator << (std::ostream &os, const ac_std_float<W,E> &x) 
 
 namespace ac {
   // Type punning: using memcpy to avoid strict aliasing
-  inline void copy_bits(float f, int *x) {
+  HD inline void copy_bits(float f, int *x) {
     std::memcpy(x, &f, sizeof(int));
   }
-  inline void copy_bits(double f, long long *x) {
+  HD inline void copy_bits(double f, long long *x) {
     std::memcpy(x, &f, sizeof(long long));
   }
-  inline void copy_bits(int x, float *f) {
+  HD inline void copy_bits(int x, float *f) {
     std::memcpy(f, &x, sizeof(float));
   }
-  inline void copy_bits(long long x, double *f) {
+  HD inline void copy_bits(long long x, double *f) {
     std::memcpy(f, &x, sizeof(double));
   }
 
-  inline void copy_bits(const ac_std_float<32,8> &x, float *f) {
+  HD inline void copy_bits(const ac_std_float<32,8> &x, float *f) {
     copy_bits(x.data().to_int(), f);
   }
-  inline void copy_bits(const ac_std_float<64,11> &x, double *f) {
+  HD inline void copy_bits(const ac_std_float<64,11> &x, double *f) {
     copy_bits(x.data().to_int64(), f);
   }
 }
@@ -1583,7 +1606,7 @@ public:
 };
 
 template<ac_ieee_float_format Format>
-inline std::ostream& operator << (std::ostream &os, const ac_ieee_float_base<Format> &x) {
+HD inline std::ostream& operator << (std::ostream &os, const ac_ieee_float_base<Format> &x) {
 #ifndef __SYNTHESIS__
   if ((os.flags() & std::ios::hex) != 0) {
     os << x.data_ac_int().to_string(AC_HEX,false,true);
@@ -1641,7 +1664,7 @@ public:
   }
 };
 
-inline std::ostream& operator << (std::ostream &os, const ac_ieee_float_base<binary16> &x) {
+HD inline std::ostream& operator << (std::ostream &os, const ac_ieee_float_base<binary16> &x) {
 #ifndef __SYNTHESIS__
   if ((os.flags() & std::ios::hex) != 0) {
     os << x.data_ac_int().to_string(AC_HEX,false,true);
@@ -1776,7 +1799,7 @@ public:
   }
 };
 
-inline std::ostream& operator << (std::ostream &os, const ac_ieee_float_base<binary32> &x) {
+HD inline std::ostream& operator << (std::ostream &os, const ac_ieee_float_base<binary32> &x) {
 #ifndef __SYNTHESIS__
   if ((os.flags() & std::ios::hex) != 0) {
     os << x.data_ac_int().to_string(AC_HEX,false,true);
@@ -1913,7 +1936,7 @@ public:
   }
 };
 
-inline std::ostream& operator << (std::ostream &os, const ac_ieee_float_base<binary64> &x) {
+HD inline std::ostream& operator << (std::ostream &os, const ac_ieee_float_base<binary64> &x) {
 #ifndef __SYNTHESIS__
   if ((os.flags() & std::ios::hex) != 0) {
     os << x.data_ac_int().to_string(AC_HEX,false,true);
@@ -2053,7 +2076,7 @@ public:
   explicit ac_ieee_float(long long x) {
     *this = ac_ieee_float(ac_fixed<64,64,true>(x));
   }
-  inline static std::string type_name() {
+  HD inline static std::string type_name() {
     std::string r = "ac_ieee_float<binary";
     const char *format[] = {"16", "32", "64", "128", "256"};
     r += format[(int)Format]; 
@@ -2183,7 +2206,7 @@ public:
 };
 
 template<ac_ieee_float_format Format>
-inline std::ostream& operator << (std::ostream &os, const ac_ieee_float<Format> &x) {
+HD inline std::ostream& operator << (std::ostream &os, const ac_ieee_float<Format> &x) {
   os << (const ac_ieee_float_base<Format>&) x;
   return os;
 }
@@ -2294,7 +2317,7 @@ public:
 #if __cplusplus > 199711L
   explicit operator float() const { return to_float(); }
 #endif
-  inline static std::string type_name() {
+  HD inline static std::string type_name() {
     std::string r = "ac::bfloat16";
     return r;
   }
@@ -2441,7 +2464,7 @@ public:
   bfloat16 round() const { return to_helper_t().round(); }
 };
 
-inline std::ostream& operator << (std::ostream &os, const ac::bfloat16 &x) {
+HD inline std::ostream& operator << (std::ostream &os, const ac::bfloat16 &x) {
 #ifndef __SYNTHESIS__
   if ((os.flags() & std::ios::hex) != 0) {
     os << x.data_ac_int().to_string(AC_HEX,false,true);
@@ -2458,17 +2481,17 @@ inline std::ostream& operator << (std::ostream &os, const ac::bfloat16 &x) {
 
 template<int W, int E>
 template<ac_ieee_float_format Format>
-inline ac_std_float<W,E>::ac_std_float(const ac_ieee_float<Format> &f) {
+HD inline ac_std_float<W,E>::ac_std_float(const ac_ieee_float<Format> &f) {
   *this = ac_std_float(f.to_ac_std_float());
 }
 
 template<int W, int E>
-inline ac_std_float<W,E>::ac_std_float(const ac::bfloat16 &f) {
+HD inline ac_std_float<W,E>::ac_std_float(const ac::bfloat16 &f) {
   *this = ac_std_float(f.to_ac_std_float());
 }
 
 template<ac_ieee_float_format Format>
-inline ac_ieee_float<Format>::ac_ieee_float(const ac::bfloat16 &f) {
+HD inline ac_ieee_float<Format>::ac_ieee_float(const ac::bfloat16 &f) {
   *this = ac_ieee_float(f.to_ac_std_float());
 }
 
@@ -2489,23 +2512,23 @@ namespace std {
 using namespace __AC_NAMESPACE;
 #endif
 template<ac_ieee_float_format Format>
-inline ac_ieee_float<Format> abs(const ac_ieee_float<Format> &x) { return x.abs(); }
+HD inline ac_ieee_float<Format> abs(const ac_ieee_float<Format> &x) { return x.abs(); }
 template<ac_ieee_float_format Format>
-inline ac_ieee_float<Format> fabs(const ac_ieee_float<Format> &x) { return x.abs(); }
+HD inline ac_ieee_float<Format> fabs(const ac_ieee_float<Format> &x) { return x.abs(); }
 
 template<ac_ieee_float_format Format>
-inline ac_ieee_float<Format> copysign(const ac_ieee_float<Format> &x, const ac_ieee_float<Format> &y) { return x.copysign(y); }
+HD inline ac_ieee_float<Format> copysign(const ac_ieee_float<Format> &x, const ac_ieee_float<Format> &y) { return x.copysign(y); }
 
 template<ac_ieee_float_format Format>
-inline int fpclassify(const ac_ieee_float<Format> &x) { return x.fpclassify(); }
+HD inline int fpclassify(const ac_ieee_float<Format> &x) { return x.fpclassify(); }
 template<ac_ieee_float_format Format>
-inline bool isfinite(const ac_ieee_float<Format> &x) { return x.isfinite(); }
+HD inline bool isfinite(const ac_ieee_float<Format> &x) { return x.isfinite(); }
 template<ac_ieee_float_format Format>
-inline bool isnormal(const ac_ieee_float<Format> &x) { return x.isnormal(); }
+HD inline bool isnormal(const ac_ieee_float<Format> &x) { return x.isnormal(); }
 template<ac_ieee_float_format Format>
-inline bool isinf(const ac_ieee_float<Format> &x) { return x.isinf(); }
+HD inline bool isinf(const ac_ieee_float<Format> &x) { return x.isinf(); }
 template<ac_ieee_float_format Format>
-inline bool isnan(const ac_ieee_float<Format> &x) { return x.isnan(); }
+HD inline bool isnan(const ac_ieee_float<Format> &x) { return x.isnan(); }
 
 // Don't do "long double" versions since they are 80-bits, it is an extended presicion
 // TODO: fmod, fmodf, fmodl
@@ -2525,16 +2548,16 @@ inline bool isnan(const ac_ieee_float<Format> &x) { return x.isnan(); }
 // Don't cause exception: isgreater, isgreaterequal, isless, islessequal, islessgreater, isunordered
 //  isunordered: x or y is NaN
 template<ac_ieee_float_format Format>
-inline bool signbit(const ac_ieee_float<Format> &x) { return x.signbit(); }
+HD inline bool signbit(const ac_ieee_float<Format> &x) { return x.signbit(); }
 
 // Global functions for bfloat16
-inline bool signbit(const ac::bfloat16 &x) { return x.signbit(); }
+HD inline bool signbit(const ac::bfloat16 &x) { return x.signbit(); }
 
-inline int fpclassify(const ac::bfloat16 &x) { return x.fpclassify(); }
-inline bool isfinite(const ac::bfloat16 &x) { return x.isfinite(); }
-inline bool isnormal(const ac::bfloat16 &x) { return x.isnormal(); }
-inline bool isinf(const ac::bfloat16 &x) { return x.isinf(); }
-inline bool isnan(const ac::bfloat16 &x) { return x.isnan(); }
+HD inline int fpclassify(const ac::bfloat16 &x) { return x.fpclassify(); }
+HD inline bool isfinite(const ac::bfloat16 &x) { return x.isfinite(); }
+HD inline bool isnormal(const ac::bfloat16 &x) { return x.isnormal(); }
+HD inline bool isinf(const ac::bfloat16 &x) { return x.isinf(); }
+HD inline bool isnan(const ac::bfloat16 &x) { return x.isnan(); }
 }
 
 #undef __AC_DATA_PRIVATE

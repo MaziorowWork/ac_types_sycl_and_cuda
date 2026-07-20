@@ -47,6 +47,29 @@
 #ifndef __AC_COMPLEX_H
 #define __AC_COMPLEX_H
 
+#if defined(__CUDACC__)
+  #ifndef EM_DEV
+  #define EM_DEV __device__
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM __device__ inline const
+  #endif
+  #ifndef HD
+  #define HD __host__ __device__
+  #endif
+#else
+  #ifndef EM_DEV
+  #define EM_DEV
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM inline constexpr
+  #endif
+  #ifndef HD
+  #define HD
+  #endif
+#endif
+
+
 #include <ac_float.h>
 
 #ifdef __AC_NAMESPACE
@@ -216,7 +239,7 @@ public:
     );
   }
 
-  inline static std::string type_name() {
+  HD inline static std::string type_name() {
     typedef typename ac_private::map<T>::t map_T;
     std::string r = "ac_complex<";
     r += map_T::type_name();
@@ -320,113 +343,113 @@ namespace ac_private {
 }
 
 template<typename T, typename T2>
-inline typename ac_complex<T>::template rt_T<ac_complex<T2> >::plus operator +(const ac_complex<T> &op, const ac_complex<T2> &op2) {
+HD inline typename ac_complex<T>::template rt_T<ac_complex<T2> >::plus operator +(const ac_complex<T> &op, const ac_complex<T2> &op2) {
   typename ac_complex<T>::template rt_T<ac_complex<T2> >::plus res( op.r() + op2.r(), op.i() + op2.i() );
   return res;
 }
 
 template<typename T, typename T2>
-inline typename ac_complex<T2>::template rt_T<T>::plus operator +(const T &op, const ac_complex<T2> &op2) {
+HD inline typename ac_complex<T2>::template rt_T<T>::plus operator +(const T &op, const ac_complex<T2> &op2) {
   typename ac_complex<T2>::template rt_T<T>::plus res( op + op2.r(), op2.i() );
   return res;
 }
 
 template<typename T, typename T2>
-inline typename ac_complex<T>::template rt_T<T2>::plus operator +(const ac_complex<T> &op, const T2 &op2) {
+HD inline typename ac_complex<T>::template rt_T<T2>::plus operator +(const ac_complex<T> &op, const T2 &op2) {
   typename ac_complex<T>::template rt_T<T2>::plus res( op.r() + op2, op.i() );
   return res;
 }
 
 template<typename T, typename T2>
-inline typename ac_complex<T>::template rt_T<ac_complex<T2> >::minus operator -(const ac_complex<T> &op, const ac_complex<T2> &op2) {
+HD inline typename ac_complex<T>::template rt_T<ac_complex<T2> >::minus operator -(const ac_complex<T> &op, const ac_complex<T2> &op2) {
   typename ac_complex<T>::template rt_T<ac_complex<T2> >::minus res( op.r() - op2.r(), op.i() - op2.i() );
   return res;
 }
 
 template<typename T, typename T2>
-inline typename ac_complex<T2>::template rt_T<T>::minus2 operator -(const T &op, const ac_complex<T2> &op2) {
+HD inline typename ac_complex<T2>::template rt_T<T>::minus2 operator -(const T &op, const ac_complex<T2> &op2) {
   typename ac_complex<T2>::template rt_T<T>::minus2 res( op - op2.r(), -op2.i() );
   return res;
 }
 
 template<typename T, typename T2>
-inline typename ac_complex<T>::template rt_T<T2>::minus operator -(const ac_complex<T> &op, const T2 &op2) {
+HD inline typename ac_complex<T>::template rt_T<T2>::minus operator -(const ac_complex<T> &op, const T2 &op2) {
   typename ac_complex<T>::template rt_T<T2>::minus res( op.r() - op2, op.i() );
   return res;
 }
 
 template<typename T, typename T2>
-inline typename ac_complex<T>::template rt_T<ac_complex<T2> >::mult operator *(const ac_complex<T> &op, const ac_complex<T2> &op2) {
+HD inline typename ac_complex<T>::template rt_T<ac_complex<T2> >::mult operator *(const ac_complex<T> &op, const ac_complex<T2> &op2) {
   typename ac_complex<T>::template rt_T<ac_complex<T2> >::mult res( op.r()*op2.r() - op.i()*op2.i(), op.i()*op2.r() + op.r()*op2.i() );
   return res;
 }
 
 template<typename T, typename T2>
-inline typename ac_complex<T2>::template rt_T<T>::mult operator *(const T &op, const ac_complex<T2> &op2) {
+HD inline typename ac_complex<T2>::template rt_T<T>::mult operator *(const T &op, const ac_complex<T2> &op2) {
   typename ac_complex<T2>::template rt_T<T>::mult res( op*op2.r(), op*op2.i());
   return res;
 }
 
 template<typename T, typename T2>
-inline typename ac_complex<T>::template rt_T<T2>::mult operator *(const ac_complex<T> &op, const T2 &op2) {
+HD inline typename ac_complex<T>::template rt_T<T2>::mult operator *(const ac_complex<T> &op, const T2 &op2) {
   typename ac_complex<T>::template rt_T<T2>::mult res( op.r()*op2, op.i()*op2 );
   return res;
 }
 
 template<typename T, typename T2>
-inline typename ac_complex<T>::template rt_T<ac_complex<T2> >::div operator /(const ac_complex<T> &op, const ac_complex<T2> &op2) {
+HD inline typename ac_complex<T>::template rt_T<ac_complex<T2> >::div operator /(const ac_complex<T> &op, const ac_complex<T2> &op2) {
   typename ac_complex<T2>::rt_unary::mag_sqr d = op2.mag_sqr();
   typename ac_complex<T>::template rt_T<ac_complex<T2> >::div res((op.r()*op2.r() + op.i()*op2.i())/d, (op.i()*op2.r() - op.r()*op2.i())/d);
   return res;
 }
 
 template<typename T, typename T2>
-inline typename ac_complex<T>::template rt_T<T2>::div operator /(const ac_complex<T> &op, const T2 &op2) {
+HD inline typename ac_complex<T>::template rt_T<T2>::div operator /(const ac_complex<T> &op, const T2 &op2) {
   typename ac_complex<T>::template rt_T<T2>::div res( op.r()/op2, op.i()/op2 );
   return res;
 }
 
 template<typename T, typename T2>
-inline typename ac_complex<T2>::template rt_T<T>::div2 operator /(const T &op, const ac_complex<T2> &op2) {
+HD inline typename ac_complex<T2>::template rt_T<T>::div2 operator /(const T &op, const ac_complex<T2> &op2) {
   typename ac_complex<T2>::rt_unary::mag_sqr d = op2.mag_sqr();
   typename ac_complex<T2>::template rt_T<T>::div2 res(op*op2.r()/d, - op*op2.i()/d);
   return res;
 }
 
 template<typename T, typename T2>
-inline bool operator == (const ac_complex<T> &op, const ac_complex<T2> &op2) {
+HD inline bool operator == (const ac_complex<T> &op, const ac_complex<T2> &op2) {
   return op.r() == op2.r() && op.i() == op2.i();
 }
 
 template<typename T, typename T2>
-inline bool operator == (const T &op, const ac_complex<T2> &op2) {
+HD inline bool operator == (const T &op, const ac_complex<T2> &op2) {
   return op == op2.r() && op2.i() == 0;
 }
 
 template<typename T, typename T2>
-inline bool operator == (const ac_complex<T> &op, const T2 &op2) {
+HD inline bool operator == (const ac_complex<T> &op, const T2 &op2) {
   return op.r() == op2 && op.i() == 0;
 }
 
 template<typename T, typename T2>
-inline bool operator != (const ac_complex<T> &op, const ac_complex<T2> &op2) {
+HD inline bool operator != (const ac_complex<T> &op, const ac_complex<T2> &op2) {
   return op.r() != op2.r() || op.i() != op2.i();
 }
 
 template<typename T, typename T2>
-inline bool operator != (const T &op, const ac_complex<T2> &op2) {
+HD inline bool operator != (const T &op, const ac_complex<T2> &op2) {
   return op != op2.r() || op2.i() != 0;
 }
 
 template<typename T, typename T2>
-inline bool operator != (const ac_complex<T> &op, const T2 &op2) {
+HD inline bool operator != (const ac_complex<T> &op, const T2 &op2) {
   return op.r() != op2 || op.i() != 0;
 }
 
 // Stream --------------------------------------------------------------------
 
 template<typename T>
-inline std::ostream& operator << (std::ostream &os, const ac_complex<T> &x) {
+HD inline std::ostream& operator << (std::ostream &os, const ac_complex<T> &x) {
 #ifndef __SYNTHESIS__
   os << "(" << x.r() << ", " << x.i() << ")";
 #endif
@@ -434,7 +457,7 @@ inline std::ostream& operator << (std::ostream &os, const ac_complex<T> &x) {
 }
 
 template<ac_special_val V, typename T>
-inline ac_complex<T> value(ac_complex<T>) {
+HD inline ac_complex<T> value(ac_complex<T>) {
   T val = value<V>((T) 0);
   ac_complex<T> r(val, val);
   return r;
@@ -442,7 +465,7 @@ inline ac_complex<T> value(ac_complex<T>) {
 
 namespace ac {
   template<ac_special_val V, typename T>
-  inline bool init_array(ac_complex<T> *a, int n) {
+  HD inline bool init_array(ac_complex<T> *a, int n) {
     T val = value<V>((T) 0);
     ac_complex<T> t(val, val);
     for(int i=0; i < n; i++)

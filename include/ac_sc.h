@@ -34,6 +34,29 @@
 #ifndef __AC_SC_H
 #define __AC_SC_H
 
+#if defined(__CUDACC__)
+  #ifndef EM_DEV
+  #define EM_DEV __device__
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM __device__ inline const
+  #endif
+  #ifndef HD
+  #define HD __host__ __device__
+  #endif
+#else
+  #ifndef EM_DEV
+  #define EM_DEV
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM inline constexpr
+  #endif
+  #ifndef HD
+  #define HD
+  #endif
+#endif
+
+
 #ifndef __cplusplus
 #error C++ is required to include this header file
 #endif
@@ -154,7 +177,7 @@ sc_dt::sc_ufixed<W,I> to_sc(const ac_fixed<W,I,false,Q,O> &val) {
 // Utility global functions for initialization
 
 template<ac_special_val V, int W>
-inline sc_dt::sc_int<W> value(sc_dt::sc_int<W>) {
+HD inline sc_dt::sc_int<W> value(sc_dt::sc_int<W>) {
   sc_dt::sc_int<W> r;
   if(V == AC_VAL_DC) {
     int t;
@@ -173,7 +196,7 @@ inline sc_dt::sc_int<W> value(sc_dt::sc_int<W>) {
 }
 
 template<ac_special_val V, int W>
-inline sc_dt::sc_uint<W> value(sc_dt::sc_uint<W>) {
+HD inline sc_dt::sc_uint<W> value(sc_dt::sc_uint<W>) {
   sc_dt::sc_uint<W> r;
   if(V == AC_VAL_DC) {
     int t;
@@ -188,7 +211,7 @@ inline sc_dt::sc_uint<W> value(sc_dt::sc_uint<W>) {
 }
 
 template<ac_special_val V, int W>
-inline sc_dt::sc_bigint<W> value(sc_dt::sc_bigint<W>) {
+HD inline sc_dt::sc_bigint<W> value(sc_dt::sc_bigint<W>) {
   sc_dt::sc_bigint<W> r;
   if(V == AC_VAL_DC) {
     int t;
@@ -207,7 +230,7 @@ inline sc_dt::sc_bigint<W> value(sc_dt::sc_bigint<W>) {
 }
 
 template<ac_special_val V, int W>
-inline sc_dt::sc_biguint<W> value(sc_dt::sc_biguint<W>) {
+HD inline sc_dt::sc_biguint<W> value(sc_dt::sc_biguint<W>) {
   sc_dt::sc_biguint<W> r;
   if(V == AC_VAL_DC) {
     int t;
@@ -223,7 +246,7 @@ inline sc_dt::sc_biguint<W> value(sc_dt::sc_biguint<W>) {
 
 #ifdef SC_INCLUDE_FX
 template<ac_special_val V, int W, int I, sc_dt::sc_q_mode Q, sc_dt::sc_o_mode O, int nbits>
-inline sc_dt::sc_fixed<W,I,Q,O,nbits> value(sc_dt::sc_fixed<W,I,Q,O,nbits>) {
+HD inline sc_dt::sc_fixed<W,I,Q,O,nbits> value(sc_dt::sc_fixed<W,I,Q,O,nbits>) {
   sc_dt::sc_fixed<W,I> r;
   if(V == AC_VAL_DC) {
     int t;
@@ -242,7 +265,7 @@ inline sc_dt::sc_fixed<W,I,Q,O,nbits> value(sc_dt::sc_fixed<W,I,Q,O,nbits>) {
 }
 
 template<ac_special_val V, int W, int I, sc_dt::sc_q_mode Q, sc_dt::sc_o_mode O, int nbits>
-inline sc_dt::sc_ufixed<W,I,Q,O,nbits> value(sc_dt::sc_ufixed<W,I,Q,O,nbits>) {
+HD inline sc_dt::sc_ufixed<W,I,Q,O,nbits> value(sc_dt::sc_ufixed<W,I,Q,O,nbits>) {
   sc_dt::sc_ufixed<W,I> r;
   if(V == AC_VAL_DC) {
     int t;
@@ -262,28 +285,28 @@ namespace ac {
 // PUBLIC FUNCTIONS
 // function to initialize (or uninitialize) arrays
   template<ac_special_val V, int W>
-  inline bool init_array(sc_dt::sc_int<W> *a, int n) {
+  HD inline bool init_array(sc_dt::sc_int<W> *a, int n) {
     sc_dt::sc_int<W> t = value<V>(*a);
     for(int i=0; i < n; i++)
       a[i] = t;
     return true;
   }
   template<ac_special_val V, int W>
-  inline bool init_array(sc_dt::sc_uint<W> *a, int n) {
+  HD inline bool init_array(sc_dt::sc_uint<W> *a, int n) {
     sc_dt::sc_uint<W> t = value<V>(*a);
     for(int i=0; i < n; i++)
       a[i] = t;
     return true;
   }
   template<ac_special_val V, int W>
-  inline bool init_array(sc_dt::sc_bigint<W> *a, int n) {
+  HD inline bool init_array(sc_dt::sc_bigint<W> *a, int n) {
     sc_dt::sc_bigint<W> t = value<V>(*a);
     for(int i=0; i < n; i++)
       a[i] = t;
     return true;
   }
   template<ac_special_val V, int W>
-  inline bool init_array(sc_dt::sc_biguint<W> *a, int n) {
+  HD inline bool init_array(sc_dt::sc_biguint<W> *a, int n) {
     sc_dt::sc_biguint<W> t = value<V>(*a);
     for(int i=0; i < n; i++)
       a[i] = t;
@@ -291,14 +314,14 @@ namespace ac {
   }
 #ifdef SC_INCLUDE_FX
   template<ac_special_val V, int W, int I, sc_dt::sc_q_mode Q, sc_dt::sc_o_mode O, int nbits>
-  inline bool init_array(sc_dt::sc_fixed<W,I,Q,O,nbits> *a, int n) {
+  HD inline bool init_array(sc_dt::sc_fixed<W,I,Q,O,nbits> *a, int n) {
     sc_dt::sc_fixed<W,I> t = value<V>(*a);
     for(int i=0; i < n; i++)
       a[i] = t;
     return true;
   }
   template<ac_special_val V, int W, int I, sc_dt::sc_q_mode Q, sc_dt::sc_o_mode O, int nbits>
-  inline bool init_array(sc_dt::sc_ufixed<W,I,Q,O,nbits> *a, int n) {
+  HD inline bool init_array(sc_dt::sc_ufixed<W,I,Q,O,nbits> *a, int n) {
     sc_dt::sc_ufixed<W,I> t = value<V>(*a);
     for(int i=0; i < n; i++)
       a[i] = t;
@@ -438,7 +461,7 @@ protected:
 };
 
 template <int W, bool S>
-inline void sc_trace(sc_core::sc_trace_file *tf, const ac_int<W,S> &a, const std::string &name)
+HD inline void sc_trace(sc_core::sc_trace_file *tf, const ac_int<W,S> &a, const std::string &name)
 {
   using namespace sc_core;
   if (tf) {
@@ -456,7 +479,7 @@ inline void sc_trace(sc_core::sc_trace_file *tf, const ac_int<W,S> &a, const std
 //==============================================================================
 // TRACING SUPPORT FOR AC_FIXED
 template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O>
-inline void sc_trace(sc_core::sc_trace_file *tf, const ac_fixed<W,I,S,Q,O> &a, const std::string &name)
+HD inline void sc_trace(sc_core::sc_trace_file *tf, const ac_fixed<W,I,S,Q,O> &a, const std::string &name)
 {
   const int iv_N = (W+31+!S)/32;
   typedef typename ac_private::template iv<iv_N> CommonBase_t;
@@ -471,7 +494,7 @@ inline void sc_trace(sc_core::sc_trace_file *tf, const ac_fixed<W,I,S,Q,O> &a, c
 //==============================================================================
 // TRACING SUPPORT FOR AC_FLOAT
 template<int W, int I, int E, ac_q_mode Q>
-inline void sc_trace(sc_core::sc_trace_file *tf, const ac_float<W,I,E,Q> &a, const std::string &name)
+HD inline void sc_trace(sc_core::sc_trace_file *tf, const ac_float<W,I,E,Q> &a, const std::string &name)
 {
   sc_trace(tf, a.m, name + ".m");
   sc_trace(tf, a.e, name + ".e");
@@ -484,31 +507,31 @@ inline void sc_trace(sc_core::sc_trace_file *tf, const ac_float<W,I,E,Q> &a, con
 //==============================================================================
 // TRACING SUPPORT FOR AC_STD_FLOAT
 template<int W, int E>
-inline void sc_trace(sc_core::sc_trace_file *tf, const ac_std_float<W,E> &a, const std::string &name)
+HD inline void sc_trace(sc_core::sc_trace_file *tf, const ac_std_float<W,E> &a, const std::string &name)
 {
   sc_trace(tf, a.data(), name + ".d");
 }
 //==============================================================================
 //==============================================================================
 // TRACING SUPPORT FOR AC_IEEE_FLOAT
-inline void sc_trace(sc_core::sc_trace_file *tf, const ac_ieee_float<binary16> &a, const std::string &name)
+HD inline void sc_trace(sc_core::sc_trace_file *tf, const ac_ieee_float<binary16> &a, const std::string &name)
 {
   sc_trace(tf, a.data(), name + ".d");
 }
-inline void sc_trace(sc_core::sc_trace_file *tf, const ac_ieee_float<binary32> &a, const std::string &name)
+HD inline void sc_trace(sc_core::sc_trace_file *tf, const ac_ieee_float<binary32> &a, const std::string &name)
 {
   sc_trace(tf, *(const int*) &a.data(), name + ".d");
 }
-inline void sc_trace(sc_core::sc_trace_file *tf, const ac_ieee_float<binary64> &a, const std::string &name)
+HD inline void sc_trace(sc_core::sc_trace_file *tf, const ac_ieee_float<binary64> &a, const std::string &name)
 {
   sc_trace(tf, *(const long long*) &a.data(), name + ".d");
 }
-inline void sc_trace(sc_core::sc_trace_file *tf, const ac_ieee_float<binary128> &a, const std::string &name)
+HD inline void sc_trace(sc_core::sc_trace_file *tf, const ac_ieee_float<binary128> &a, const std::string &name)
 {
   sc_trace(tf, ((const long long*) &a.data())[0], name + ".d0");
   sc_trace(tf, ((const long long*) &a.data())[1], name + ".d1");
 }
-inline void sc_trace(sc_core::sc_trace_file *tf, const ac_ieee_float<binary256> &a, const std::string &name)
+HD inline void sc_trace(sc_core::sc_trace_file *tf, const ac_ieee_float<binary256> &a, const std::string &name)
 {
   sc_trace(tf, ((const long long*) &a.data())[0], name + ".d0");
   sc_trace(tf, ((const long long*) &a.data())[1], name + ".d1");
@@ -516,7 +539,7 @@ inline void sc_trace(sc_core::sc_trace_file *tf, const ac_ieee_float<binary256> 
   sc_trace(tf, ((const long long*) &a.data())[3], name + ".d3");
 }
 // TRACING SUPPORT FOR AC::BFLOAT16
-inline void sc_trace(sc_core::sc_trace_file *tf, const ac::bfloat16 &a, const std::string &name)
+HD inline void sc_trace(sc_core::sc_trace_file *tf, const ac::bfloat16 &a, const std::string &name)
 {
   sc_trace(tf, a.data(), name + ".d");
 }
@@ -528,7 +551,7 @@ inline void sc_trace(sc_core::sc_trace_file *tf, const ac::bfloat16 &a, const st
 //==============================================================================
 // TRACING SUPPORT FOR AC_COMPLEX
 template<typename T>
-inline void sc_trace(sc_core::sc_trace_file *tf, const ac_complex<T> &a, const std::string &name)
+HD inline void sc_trace(sc_core::sc_trace_file *tf, const ac_complex<T> &a, const std::string &name)
 {
   sc_trace(tf, a.real(), name + ".r");
   sc_trace(tf, a.imag(), name + ".i");

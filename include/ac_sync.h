@@ -38,6 +38,29 @@
 #ifndef __AC_SYNC_H
 #define __AC_SYNC_H
 
+#if defined(__CUDACC__)
+  #ifndef EM_DEV
+  #define EM_DEV __device__
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM __device__ inline const
+  #endif
+  #ifndef HD
+  #define HD __host__ __device__
+  #endif
+#else
+  #ifndef EM_DEV
+  #define EM_DEV
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM inline constexpr
+  #endif
+  #ifndef HD
+  #define HD
+  #endif
+#endif
+
+
 #include <ac_channel.h>
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -58,15 +81,15 @@ public:
   // constructor
   ac_sync(): Base() { }
 
-  inline void sync_in() {
+  HD inline void sync_in() {
     Base::read();
   }
 
-  inline void sync_out() {
+  HD inline void sync_out() {
     Base::write(true);
   }
 
-  inline bool nb_sync_in() {
+  HD inline bool nb_sync_in() {
     bool rval = true;
     bool dummy_obj;
     rval = Base::nb_read(dummy_obj); // During synthesis -- builtin treatment
@@ -74,21 +97,21 @@ public:
   }
 
   #if 0
-  inline bool nb_sync_out();
+  HD inline bool nb_sync_out();
   #else
   // C simulation always returns true -- So, 'else' branch based on the
   // successs of 'nb_write' is not exercisable in C simulation, as the
   // underlying buffer is unbounded in C model.
   // But, in RTL, when mapped to two-way handshake component, both 'if' and
   // 'else' branch are exercisable in RTL
-  inline bool nb_sync_out() {
+  HD inline bool nb_sync_out() {
     bool rval = true;
     rval = Base::nb_write(rval);
     return rval;
   }
   #endif
 
-  inline bool available( unsigned int cnt) {
+  HD inline bool available( unsigned int cnt) {
     return Base::available(cnt);
   }
 

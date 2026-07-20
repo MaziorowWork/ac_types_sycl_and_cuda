@@ -40,6 +40,29 @@
 #ifndef __AC_FIXED_H
 #define __AC_FIXED_H
 
+#if defined(__CUDACC__)
+  #ifndef EM_DEV
+  #define EM_DEV __device__
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM __device__ inline const
+  #endif
+  #ifndef HD
+  #define HD __host__ __device__
+  #endif
+#else
+  #ifndef EM_DEV
+  #define EM_DEV
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM inline constexpr
+  #endif
+  #ifndef HD
+  #define HD
+  #endif
+#endif
+
+
 #include "ac_int.h"
 
 #if (defined(__GNUC__) && __GNUC__ < 3 && !defined(__EDG__))
@@ -159,15 +182,15 @@ __AC_FIXED_UTILITY_BASE
 
   typedef ac_private::iv<N> Base;
 
-  inline void bit_adjust() {
+  HD inline void bit_adjust() {
     const unsigned rem = (32-W)&31;
     Base::v[N-1] =  S ? ((signed) ((unsigned)Base::v[N-1]  << rem) >> rem) : (rem ?
                   ((unsigned) Base::v[N-1]  << rem) >> rem : 0);
   }
-  inline Base &base() { return *this; }
-  inline const Base &base() const { return *this; }
+  HD inline Base &base() { return *this; }
+  HD inline const Base &base() const { return *this; }
 
-  inline void overflow_adjust(bool overflow, bool neg) {
+  HD inline void overflow_adjust(bool overflow, bool neg) {
     if(O==AC_WRAP) {
       bit_adjust();
       return;
@@ -204,7 +227,7 @@ __AC_FIXED_UTILITY_BASE
     }
   }
 
-  inline bool quantization_adjust(bool qb, bool r, bool s) {
+  HD inline bool quantization_adjust(bool qb, bool r, bool s) {
     if(Q==AC_TRN)
       return false;
     if(Q==AC_RND_ZERO)
@@ -222,7 +245,7 @@ __AC_FIXED_UTILITY_BASE
     return ac_private::iv_uadd_carry<N>(Base::v, qb, Base::v);
   }
 
-  inline bool is_neg() const { return S && Base::v[N-1] < 0; }
+  HD inline bool is_neg() const { return S && Base::v[N-1] < 0; }
 
 public:
   static const int width = W;
@@ -304,10 +327,10 @@ public:
     };
   };
 
-  ac_fixed(const ac_fixed &op): Base(op) { }
+  HD inline ac_fixed(const ac_fixed &op): Base(op) { }
 
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2> friend class ac_fixed;
-  ac_fixed() {
+  HD inline ac_fixed() {
 #if !defined(__SYNTHESIS__) && defined(AC_DEFAULT_IN_RANGE)
     bit_adjust();
     if( O==AC_SAT_SYM && S && Base::v[N-1] < 0 && (W > 1 ? ac_private::iv_equal_zeros_to<W-1,N>(Base::v) : true) )
@@ -315,7 +338,7 @@ public:
 #endif
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  inline ac_fixed (const ac_fixed<W2,I2,S2,Q2,O2> &op) {
+  HD inline ac_fixed (const ac_fixed<W2,I2,S2,Q2,O2> &op) {
     enum {N2=(W2+31+!S2)/32, F=W-I, F2=W2-I2, QUAN_INC = F2>F && !(Q==AC_TRN || (Q==AC_TRN_ZERO && !S2)) };
     bool carry = false;
     // handle quantization
@@ -363,34 +386,34 @@ public:
   }
 
   template<int W2, bool S2>
-  inline ac_fixed (const ac_int<W2,S2> &op) {
+  HD inline ac_fixed (const ac_int<W2,S2> &op) {
     ac_fixed<W2,W2,S2> f_op;
     f_op.base().operator =(op);
     *this = f_op;
   }
 
   template<int W2>
-  typename rt_priv<W2>::shiftl shiftl() const {
+  HD inline typename rt_priv<W2>::shiftl shiftl() const {
     typedef typename rt_priv<W2>::shiftl shiftl_t;
     shiftl_t r;
     Base::template const_shift_l<shiftl_t::N,W2>(r);
     return r;
   }
 
-  inline ac_fixed( bool b ) { *this = (ac_int<1,false>) b; }
-  inline ac_fixed( char b ) { *this = (ac_int<8,true>) b; }
-  inline ac_fixed( signed char b ) { *this = (ac_int<8,true>) b; }
-  inline ac_fixed( unsigned char b ) { *this = (ac_int<8,false>) b; }
-  inline ac_fixed( signed short b ) { *this = (ac_int<16,true>) b; }
-  inline ac_fixed( unsigned short b ) { *this = (ac_int<16,false>) b; }
-  inline ac_fixed( signed int b ) { *this = (ac_int<32,true>) b; }
-  inline ac_fixed( unsigned int b ) { *this = (ac_int<32,false>) b; }
-  inline ac_fixed( signed long b ) { *this = (ac_int<ac_private::long_w,true>) b; }
-  inline ac_fixed( unsigned long b ) { *this = (ac_int<ac_private::long_w,false>) b; }
-  inline ac_fixed( Slong b ) { *this = (ac_int<64,true>) b; }
-  inline ac_fixed( Ulong b ) { *this = (ac_int<64,false>) b; }
+  HD inline ac_fixed( bool b ) { *this = (ac_int<1,false>) b; }
+  HD inline ac_fixed( char b ) { *this = (ac_int<8,true>) b; }
+  HD inline ac_fixed( signed char b ) { *this = (ac_int<8,true>) b; }
+  HD inline ac_fixed( unsigned char b ) { *this = (ac_int<8,false>) b; }
+  HD inline ac_fixed( signed short b ) { *this = (ac_int<16,true>) b; }
+  HD inline ac_fixed( unsigned short b ) { *this = (ac_int<16,false>) b; }
+  HD inline ac_fixed( signed int b ) { *this = (ac_int<32,true>) b; }
+  HD inline ac_fixed( unsigned int b ) { *this = (ac_int<32,false>) b; }
+  HD inline ac_fixed( signed long b ) { *this = (ac_int<ac_private::long_w,true>) b; }
+  HD inline ac_fixed( unsigned long b ) { *this = (ac_int<ac_private::long_w,false>) b; }
+  HD inline ac_fixed( Slong b ) { *this = (ac_int<64,true>) b; }
+  HD inline ac_fixed( Ulong b ) { *this = (ac_int<64,false>) b; }
 
-  inline ac_fixed( double d ) {
+  HD inline ac_fixed( double d ) {
     double di = ac_private::ldexpr<-(I+!S+((32-W-!S)&31))>(d);
     bool o, qb, r;
     bool neg_src = d < 0;
@@ -433,7 +456,7 @@ public:
 #pragma clang diagnostic ignored "-Wuninitialized"
 #endif
   template<ac_special_val V>
-  inline ac_fixed &set_val() {
+  HD inline ac_fixed &set_val() {
     if(V == AC_VAL_DC) {
       ac_fixed r;
       Base::operator =(r);
@@ -471,20 +494,20 @@ public:
 #endif
 
   // Explicit conversion functions to ac_int that captures all integer bits (bits are truncated)
-  inline ac_int<AC_MAX(I,1),S> to_ac_int() const { return ((ac_fixed<AC_MAX(I,1),AC_MAX(I,1),S>) *this).template slc<AC_MAX(I,1)>(0); }
+  HD inline ac_int<AC_MAX(I,1),S> to_ac_int() const { return ((ac_fixed<AC_MAX(I,1),AC_MAX(I,1),S>) *this).template slc<AC_MAX(I,1)>(0); }
 
   // Explicit conversion functions to C built-in types -------------
-  inline int to_int() const { return ((I-W) >= 32) ? 0 : (signed int) to_ac_int(); }
-  inline unsigned to_uint() const { return ((I-W) >= 32) ? 0 : (unsigned int) to_ac_int(); }
-  inline long to_long() const { return ((I-W) >= ac_private::long_w) ? 0 : (signed long) to_ac_int(); }
-  inline unsigned long to_ulong() const { return ((I-W) >= ac_private::long_w) ? 0 : (unsigned long) to_ac_int(); }
-  inline Slong to_int64() const { return ((I-W) >= 64) ? 0 : (Slong) to_ac_int(); }
-  inline Ulong to_uint64() const { return ((I-W) >= 64) ? 0 : (Ulong) to_ac_int(); }
-  inline double to_double() const { return ac_private::ldexpr<I-W>(Base::to_double()); }
+  HD inline int to_int() const { return ((I-W) >= 32) ? 0 : (signed int) to_ac_int(); }
+  HD inline unsigned to_uint() const { return ((I-W) >= 32) ? 0 : (unsigned int) to_ac_int(); }
+  HD inline long to_long() const { return ((I-W) >= ac_private::long_w) ? 0 : (signed long) to_ac_int(); }
+  HD inline unsigned long to_ulong() const { return ((I-W) >= ac_private::long_w) ? 0 : (unsigned long) to_ac_int(); }
+  HD inline Slong to_int64() const { return ((I-W) >= 64) ? 0 : (Slong) to_ac_int(); }
+  HD inline Ulong to_uint64() const { return ((I-W) >= 64) ? 0 : (Ulong) to_ac_int(); }
+  HD inline double to_double() const { return ac_private::ldexpr<I-W>(Base::to_double()); }
 
-  inline int length() const { return W; }
+  HD inline int length() const { return W; }
 
-  inline std::string to_string(ac_base_mode base_rep, bool sign_mag = false, bool pad_to_width = false) const {
+  HD inline std::string to_string(ac_base_mode base_rep, bool sign_mag = false, bool pad_to_width = false) const {
     // base_rep == AC_DEC => sign_mag == don't care (always print decimal in sign magnitude)
     char r[(W-AC_MIN(AC_MIN(W-I,I),0)+31)/32*32+5] = {0};
     int i = 0;
@@ -517,7 +540,7 @@ public:
     }
     return std::string(r);
   }
-  inline static std::string type_name() {
+  HD inline static std::string type_name() {
     const char *tf[] = {"false", "true" };
     const char *q[] = {"AC_TRN", "AC_RND", "AC_TRN_ZERO", "AC_RND_ZERO", "AC_RND_INF", "AC_RND_MIN_INF", "AC_RND_CONV", "AC_RND_CONV_ODD" };
     const char *o[] = {"AC_WRAP", "AC_SAT", "AC_SAT_ZERO", "AC_SAT_SYM" };
@@ -535,13 +558,13 @@ public:
 
   // Arithmetic : Binary ----------------------------------------------------
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  typename rt<W2,I2,S2>::mult operator *( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline typename rt<W2,I2,S2>::mult operator *( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     typename rt<W2,I2,S2>::mult r;
     Base::mult(op2, r);
     return r;
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  typename rt<W2,I2,S2>::plus operator +( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline typename rt<W2,I2,S2>::plus operator +( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     enum { F=W-I, F2=W2-I2 };
     typename rt<W2,I2,S2>::plus r;
     if(F == F2)
@@ -553,7 +576,7 @@ public:
     return r;
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  typename rt<W2,I2,S2>::minus operator -( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline typename rt<W2,I2,S2>::minus operator -( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     enum { F=W-I, F2=W2-I2 };
     typename rt<W2,I2,S2>::minus r;
     if(F == F2)
@@ -569,7 +592,7 @@ public:
 #pragma GCC diagnostic ignored "-Wenum-compare"
 #endif
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  typename rt<W2,I2,S2>::div operator /( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline typename rt<W2,I2,S2>::div operator /( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     typename rt<W2,I2,S2>::div r;
     enum { Num_w = W+AC_MAX(W2-I2,0), Num_i = I, Num_w_minus = Num_w+S, Num_i_minus = Num_i+S,
           N1 = ac_fixed<Num_w,Num_i,S>::N, N1minus = ac_fixed<Num_w_minus,Num_i_minus,S>::N,
@@ -584,48 +607,48 @@ public:
 #endif
   // Arithmetic assign  ------------------------------------------------------
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  ac_fixed &operator *=( const ac_fixed<W2,I2,S2,Q2,O2> &op2) {
+  HD inline ac_fixed &operator *=( const ac_fixed<W2,I2,S2,Q2,O2> &op2) {
     *this = this->operator *(op2);
     return *this;
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  ac_fixed &operator +=( const ac_fixed<W2,I2,S2,Q2,O2> &op2) {
+  HD inline ac_fixed &operator +=( const ac_fixed<W2,I2,S2,Q2,O2> &op2) {
     *this = this->operator +(op2);
     return *this;
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  ac_fixed &operator -=( const ac_fixed<W2,I2,S2,Q2,O2> &op2) {
+  HD inline ac_fixed &operator -=( const ac_fixed<W2,I2,S2,Q2,O2> &op2) {
     *this = this->operator -(op2);
     return *this;
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  ac_fixed &operator /=( const ac_fixed<W2,I2,S2,Q2,O2> &op2) {
+  HD inline ac_fixed &operator /=( const ac_fixed<W2,I2,S2,Q2,O2> &op2) {
     *this = this->operator /(op2);
     return *this;
   }
   // increment/decrement by quantum (smallest difference that can be represented)
   // Arithmetic prefix increment, decrement ---------------------------------
-  ac_fixed &operator ++() {
+  HD inline ac_fixed &operator ++() {
     ac_fixed<1,I-W+1,false> q;
     q.template set_val<AC_VAL_QUANTUM>();
     operator += (q);
     return *this;
   }
-  ac_fixed &operator --() {
+  HD inline ac_fixed &operator --() {
     ac_fixed<1,I-W+1,false> q;
     q.template set_val<AC_VAL_QUANTUM>();
     operator -= (q);
     return *this;
   }
   // Arithmetic postfix increment, decrement ---------------------------------
-  const ac_fixed operator ++(int) {
+  HD inline const ac_fixed operator ++(int) {
     ac_fixed t = *this;
     ac_fixed<1,I-W+1,false> q;
     q.template set_val<AC_VAL_QUANTUM>();
     operator += (q);
     return t;
   }
-  const ac_fixed operator --(int) {
+  HD inline const ac_fixed operator --(int) {
     ac_fixed t = *this;
     ac_fixed<1,I-W+1,false> q;
     q.template set_val<AC_VAL_QUANTUM>();
@@ -633,28 +656,28 @@ public:
     return t;
   }
   // Arithmetic Unary --------------------------------------------------------
-  ac_fixed operator +() const {
+  HD inline ac_fixed operator +() const {
     return *this;
   }
-  typename rt_unary::neg operator -() const {
+  HD inline typename rt_unary::neg operator -() const {
     typename rt_unary::neg r;
     Base::neg(r);
     r.bit_adjust();
     return r;
   }
   // ! ------------------------------------------------------------------------
-  bool operator ! () const {
+  HD inline bool operator ! () const {
     return Base::equal_zero();
   }
 
   // Bitwise (arithmetic) unary: complement  -----------------------------
-  ac_fixed<W+!S, I+!S, true> operator ~() const {
+  HD inline ac_fixed<W+!S, I+!S, true> operator ~() const {
     ac_fixed<W+!S, I+!S, true> r;
     Base::bitwise_complement(r);
     return r;
   }
   // Bitwise (not arithmetic) bit complement  -----------------------------
-  ac_fixed<W, I, false> bit_complement() const {
+  HD inline ac_fixed<W, I, false> bit_complement() const {
     ac_fixed<W, I, false> r;
     Base::bitwise_complement(r);
     r.bit_adjust();
@@ -662,7 +685,7 @@ public:
   }
   // Bitwise (not arithmetic): and, or, xor ----------------------------------
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  typename rt<W2,I2,S2>::logic operator &( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline typename rt<W2,I2,S2>::logic operator &( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     enum { F=W-I, F2=W2-I2 };
     typename rt<W2,I2,S2>::logic r;
     if(F == F2)
@@ -674,7 +697,7 @@ public:
     return r;
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  typename rt<W2,I2,S2>::logic operator |( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline typename rt<W2,I2,S2>::logic operator |( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     enum { F=W-I, F2=W2-I2 };
     typename rt<W2,I2,S2>::logic r;
     if(F == F2)
@@ -686,7 +709,7 @@ public:
     return r;
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  typename rt<W2,I2,S2>::logic operator ^( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline typename rt<W2,I2,S2>::logic operator ^( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     enum { F=W-I, F2=W2-I2 };
     typename rt<W2,I2,S2>::logic r;
     if(F == F2)
@@ -699,23 +722,23 @@ public:
   }
   // Bitwise assign (not arithmetic): and, or, xor ----------------------------
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  ac_fixed &operator &= ( const ac_fixed<W2,I2,S2,Q2,O2> &op2 ) {
+  HD inline ac_fixed &operator &= ( const ac_fixed<W2,I2,S2,Q2,O2> &op2 ) {
     *this = this->operator &(op2);
     return *this;
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  ac_fixed &operator |= ( const ac_fixed<W2,I2,S2,Q2,O2> &op2 ) {
+  HD inline ac_fixed &operator |= ( const ac_fixed<W2,I2,S2,Q2,O2> &op2 ) {
     *this = this->operator |(op2);
     return *this;
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  ac_fixed &operator ^= ( const ac_fixed<W2,I2,S2,Q2,O2> &op2 ) {
+  HD inline ac_fixed &operator ^= ( const ac_fixed<W2,I2,S2,Q2,O2> &op2 ) {
     *this = this->operator ^(op2);
     return *this;
   }
   // Shift (result constrained by left operand) -------------------------------
   template<int W2>
-  ac_fixed operator << ( const ac_int<W2,true> &op2 ) const {
+  HD inline ac_fixed operator << ( const ac_int<W2,true> &op2 ) const {
     // currently not written to overflow or quantize (neg shift)
     ac_fixed r;
     Base::shift_l2(op2.to_int(), r);
@@ -723,7 +746,7 @@ public:
     return r;
   }
   template<int W2>
-  ac_fixed operator << ( const ac_int<W2,false> &op2 ) const {
+  HD inline ac_fixed operator << ( const ac_int<W2,false> &op2 ) const {
     // currently not written to overflow
     ac_fixed r;
     Base::shift_l(op2.to_uint(), r);
@@ -731,7 +754,7 @@ public:
     return r;
   }
   template<int W2>
-  ac_fixed operator >> ( const ac_int<W2,true> &op2 ) const {
+  HD inline ac_fixed operator >> ( const ac_int<W2,true> &op2 ) const {
     // currently not written to quantize or overflow (neg shift)
     ac_fixed r;
     Base::shift_r2(op2.to_int(), r);
@@ -739,7 +762,7 @@ public:
     return r;
   }
   template<int W2>
-  ac_fixed operator >> ( const ac_int<W2,false> &op2 ) const {
+  HD inline ac_fixed operator >> ( const ac_int<W2,false> &op2 ) const {
     // currently not written to quantize
     ac_fixed r;
     Base::shift_r(op2.to_uint(), r);
@@ -748,7 +771,7 @@ public:
   }
   // Shift assign ------------------------------------------------------------
   template<int W2>
-  ac_fixed operator <<= ( const ac_int<W2,true> &op2 ) {
+  HD inline ac_fixed operator <<= ( const ac_int<W2,true> &op2 ) {
     // currently not written to overflow or quantize (neg shift)
     Base r;
     Base::shift_l2(op2.to_int(), r);
@@ -757,7 +780,7 @@ public:
     return *this;
   }
   template<int W2>
-  ac_fixed operator <<= ( const ac_int<W2,false> &op2 ) {
+  HD inline ac_fixed operator <<= ( const ac_int<W2,false> &op2 ) {
     // currently not written to overflow
     Base r;
     Base::shift_l(op2.to_uint(), r);
@@ -766,7 +789,7 @@ public:
     return *this;
   }
   template<int W2>
-  ac_fixed operator >>= ( const ac_int<W2,true> &op2 ) {
+  HD inline ac_fixed operator >>= ( const ac_int<W2,true> &op2 ) {
     // currently not written to quantize or overflow (neg shift)
     Base r;
     Base::shift_r2(op2.to_int(), r);
@@ -775,7 +798,7 @@ public:
     return *this;
   }
   template<int W2>
-  ac_fixed operator >>= ( const ac_int<W2,false> &op2 ) {
+  HD inline ac_fixed operator >>= ( const ac_int<W2,false> &op2 ) {
     // currently not written to quantize
     Base r;
     Base::shift_r(op2.to_uint(), r);
@@ -785,7 +808,7 @@ public:
   }
   // Relational ---------------------------------------------------------------
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  bool operator == ( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline bool operator == ( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     enum { F=W-I, F2=W2-I2 };
     if(F == F2)
       return Base::equal(op2);
@@ -795,7 +818,7 @@ public:
       return shiftl<F2-F>().equal(op2);
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  bool operator != ( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline bool operator != ( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     enum { F=W-I, F2=W2-I2 };
     if(F == F2)
       return ! Base::equal(op2);
@@ -805,7 +828,7 @@ public:
       return ! shiftl<F2-F>().equal(op2);
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  bool operator < ( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline bool operator < ( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     enum { F=W-I, F2=W2-I2 };
     if(F == F2)
       return Base::less_than(op2);
@@ -815,7 +838,7 @@ public:
       return shiftl<F2-F>().less_than(op2);
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  bool operator >= ( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline bool operator >= ( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     enum { F=W-I, F2=W2-I2 };
     if(F == F2)
       return ! Base::less_than(op2);
@@ -825,7 +848,7 @@ public:
       return ! shiftl<F2-F>().less_than(op2);
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  bool operator > ( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline bool operator > ( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     enum { F=W-I, F2=W2-I2 };
     if(F == F2)
       return Base::greater_than(op2);
@@ -835,7 +858,7 @@ public:
       return shiftl<F2-F>().greater_than(op2);
   }
   template<int W2, int I2, bool S2, ac_q_mode Q2, ac_o_mode O2>
-  bool operator <= ( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
+  HD inline bool operator <= ( const ac_fixed<W2,I2,S2,Q2,O2> &op2) const {
     enum { F=W-I, F2=W2-I2 };
     if(F == F2)
       return ! Base::greater_than(op2);
@@ -844,7 +867,7 @@ public:
     else
       return ! shiftl<F2-F>().greater_than(op2);
   }
-  bool operator == ( double d) const {
+  HD inline bool operator == ( double d) const {
     if(is_neg() != (d < 0.0))
       return false;
     double di = ac_private::ldexpr<-(I+!S+((32-W-!S)&31))>(d);
@@ -855,10 +878,10 @@ public:
       return false;
     return operator == (t);
   }
-  bool operator != ( double d) const {
+  HD inline bool operator != ( double d) const {
     return !operator == ( d );
   }
-  bool operator < ( double d) const {
+  HD inline bool operator < ( double d) const {
     if(is_neg() != (d < 0.0))
       return is_neg();
     double di = ac_private::ldexpr<-(I+!S+((32-W-!S)&31))>(d);
@@ -869,10 +892,10 @@ public:
       return false;
     return (!is_neg() && overflow) || ((qb || r) && operator <= (t)) || operator < (t);
   }
-  bool operator >= ( double d) const {
+  HD inline bool operator >= ( double d) const {
     return !operator < ( d );
   }
-  bool operator > ( double d) const {
+  HD inline bool operator > ( double d) const {
     if(is_neg() != (d < 0.0))
       return !is_neg();
     double di = ac_private::ldexpr<-(I+!S+((32-W-!S)&31))>(d);
@@ -883,13 +906,13 @@ public:
       return false;
     return (is_neg() && overflow) || operator > (t);
   }
-  bool operator <= ( double d) const {
+  HD inline bool operator <= ( double d) const {
     return !operator > ( d );
   }
 
   // Bit and Slice Select -----------------------------------------------------
   template<int WS, int WX, bool SX>
-  inline const ac_int<WS,S> slc(const ac_int<WX,SX> &index) const {
+  HD inline const ac_int<WS,S> slc(const ac_int<WX,SX> &index) const {
     ac_int<WS,S> r;
     AC_ASSERT(index.to_int() >= 0, "Attempting to read slc with negative indeces");
     unsigned uindex = ac_int<WX-SX, false>(index).to_uint();
@@ -899,7 +922,7 @@ public:
   }
 
   template<int WS>
-  inline const ac_int<WS,S> slc(signed index) const {
+  HD inline const ac_int<WS,S> slc(signed index) const {
     ac_int<WS,S> r;
     AC_ASSERT(index >= 0, "Attempting to read slc with negative indeces");
     unsigned uindex = index & ((unsigned)~0 >> 1);
@@ -908,7 +931,7 @@ public:
     return r;
   }
   template<int WS>
-  inline const ac_int<WS,S> slc(unsigned uindex) const {
+  HD inline const ac_int<WS,S> slc(unsigned uindex) const {
     ac_int<WS,S> r;
     Base::shift_r(uindex, r);
     r.bit_adjust();
@@ -916,7 +939,7 @@ public:
   }
 
   template<int W2, bool S2, int WX, bool SX>
-  inline ac_fixed &set_slc(const ac_int<WX,SX> lsb, const ac_int<W2,S2> &slc) {
+  HD inline ac_fixed &set_slc(const ac_int<WX,SX> lsb, const ac_int<W2,S2> &slc) {
     AC_ASSERT(lsb.to_int() + W2 <= W && lsb.to_int() >= 0, "Out of bounds set_slc");
     if(W == W2)
       Base::operator =(slc);
@@ -928,7 +951,7 @@ public:
     return *this;
   }
   template<int W2, bool S2>
-  inline ac_fixed &set_slc(signed lsb, const ac_int<W2,S2> &slc) {
+  HD inline ac_fixed &set_slc(signed lsb, const ac_int<W2,S2> &slc) {
     AC_ASSERT(lsb + W2 <= W && lsb >= 0, "Out of bounds set_slc");
     if(W == W2)
       Base::operator =(slc);
@@ -940,7 +963,7 @@ public:
     return *this;
   }
   template<int W2, bool S2>
-  inline ac_fixed &set_slc(unsigned ulsb, const ac_int<W2,S2> &slc) {
+  HD inline ac_fixed &set_slc(unsigned ulsb, const ac_int<W2,S2> &slc) {
     AC_ASSERT(ulsb + W2 <= W, "Out of bounds set_slc");
     if(W == W2)
       Base::operator =(slc);
@@ -951,7 +974,7 @@ public:
   }
 
   template<int Msb, int Lsb>
-  inline ac::sliceref<Msb-Lsb+1,Lsb,Msb==W-1,S> range() {
+  HD inline ac::sliceref<Msb-Lsb+1,Lsb,Msb==W-1,S> range() {
     #if __cplusplus > 199711L
     static_assert(Msb-Lsb+1 > 0, "Range length not positive: MSB < LSB");
     static_assert(Lsb >= 0, "LSB is negative");
@@ -967,10 +990,10 @@ public:
     ac_fixed &d_bv;
     unsigned d_index;
   public:
-    ac_bitref( ac_fixed *bv, unsigned index=0 ) : d_bv(*bv), d_index(index) {}
-    operator bool () const { return (d_index < W) ? (d_bv.v[d_index>>5]>>(d_index&31) & 1) : 0; }
+    HD inline ac_bitref( ac_fixed *bv, unsigned index=0 ) : d_bv(*bv), d_index(index) {}
+    HD inline operator bool () const { return (d_index < W) ? (d_bv.v[d_index>>5]>>(d_index&31) & 1) : 0; }
 
-    inline ac_bitref operator = ( int val ) {
+    HD inline ac_bitref operator = ( int val ) {
       // lsb of int (val&1) is written to bit
       if(d_index < W) {
         int *pval = &d_bv.v[d_index>>5];
@@ -980,20 +1003,20 @@ public:
       return *this;
     }
     template<int W2, bool S2>
-    inline ac_bitref operator = ( const ac_int<W2,S2> &val ) {
+    HD inline ac_bitref operator = ( const ac_int<W2,S2> &val ) {
       return operator =(val.to_int());
     }
-    inline ac_bitref operator = ( const ac_bitref &val ) {
+    HD inline ac_bitref operator = ( const ac_bitref &val ) {
       return operator =((int) (bool) val);
     }
   };
 
-  ac_bitref operator [] ( unsigned int uindex) {
+  HD inline ac_bitref operator [] ( unsigned int uindex) {
     AC_ASSERT(uindex < W, "Attempting to read bit beyond MSB");
     ac_bitref bvh( this, uindex );
     return bvh;
   }
-  ac_bitref operator [] ( int index) {
+  HD inline ac_bitref operator [] ( int index) {
     AC_ASSERT(index >= 0, "Attempting to read bit with negative index");
     unsigned uindex = index & ((unsigned)~0 >> 1);
     AC_ASSERT(uindex < W, "Attempting to read bit beyond MSB");
@@ -1001,7 +1024,7 @@ public:
     return bvh;
   }
   template<int W2, bool S2>
-  ac_bitref operator [] ( const ac_int<W2,S2> &index) {
+  HD inline ac_bitref operator [] ( const ac_int<W2,S2> &index) {
     AC_ASSERT(index.to_int() >= 0, "Attempting to read bit with negative index");
     unsigned uindex = ac_int<W2-S2,false>(index).to_uint();
     AC_ASSERT(uindex < W, "Attempting to read bit beyond MSB");
@@ -1009,18 +1032,18 @@ public:
     return bvh;
   }
 
-  bool operator [] ( unsigned int uindex) const {
+  HD inline bool operator [] ( unsigned int uindex) const {
     AC_ASSERT(uindex < W, "Attempting to read bit beyond MSB");
     return (uindex < W) ? (Base::v[uindex>>5]>>(uindex&31) & 1) : 0;
   }
-  bool operator [] ( int index) const {
+  HD inline bool operator [] ( int index) const {
     AC_ASSERT(index >= 0, "Attempting to read bit with negative index");
     unsigned uindex = index & ((unsigned)~0 >> 1);
     AC_ASSERT(uindex < W, "Attempting to read bit beyond MSB");
     return (uindex < W) ? (Base::v[uindex>>5]>>(uindex&31) & 1) : 0;
   }
   template<int W2, bool S2>
-  bool operator [] ( const ac_int<W2,S2> &index) const {
+  HD inline bool operator [] ( const ac_int<W2,S2> &index) const {
     AC_ASSERT(index.to_int() >= 0, "Attempting to read bit with negative index");
     unsigned uindex = ac_int<W2-S2,false>(index).to_uint();
     AC_ASSERT(uindex < W, "Attempting to read bit beyond MSB");
@@ -1051,17 +1074,17 @@ public:
     this->set_slc(0,m);
     return r;
   }
-  bool and_reduce() const {
+  HD inline bool and_reduce() const {
     return this->template slc<W>(0).and_reduce();
   }
-  bool or_reduce() const {
+  HD inline bool or_reduce() const {
     return this->template slc<W>(0).or_reduce();
   }
-  bool xor_reduce() const {
+  HD inline bool xor_reduce() const {
     return this->template slc<W>(0).xor_reduce();
   }
 
-  inline void bit_fill_hex(const char *str) {
+  HD inline void bit_fill_hex(const char *str) {
     // Zero Pads if str is too short, throws ms bits away if str is too long
     // Asserts if anything other than 0-9a-fA-F is encountered
     ac_int<W,S> x;
@@ -1069,7 +1092,7 @@ public:
     set_slc(0, x);
   }
   template<int N>
-  inline void bit_fill(const int (&ivec)[N], bool bigendian=true) {
+  HD inline void bit_fill(const int (&ivec)[N], bool bigendian=true) {
     // bit_fill from integer vector
     //   if W > N*32, missing most significant bits are zeroed
     //   if W < N*32, additional bits in ivec are ignored (no overflow checking)
@@ -1156,58 +1179,58 @@ namespace ac_private {
 
 // Specializations for constructors on integers that bypass bit adjusting
 //  and are therefore more efficient
-template<> inline ac_fixed<1,1,true,AC_TRN,AC_WRAP>::ac_fixed( bool b ) { v[0] = b ? -1 : 0; }
+template<> HD inline ac_fixed<1,1,true,AC_TRN,AC_WRAP>::ac_fixed( bool b ) { v[0] = b ? -1 : 0; }
 
-template<> inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( bool b ) { v[0] = b; }
-template<> inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( signed char b ) { v[0] = b&1; }
-template<> inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned char b ) { v[0] = b&1; }
-template<> inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( signed short b ) { v[0] = b&1; }
-template<> inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned short b ) { v[0] = b&1; }
-template<> inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( signed int b ) { v[0] = b&1; }
-template<> inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned int b ) { v[0] = b&1; }
-template<> inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( signed long b ) { v[0] = b&1; }
-template<> inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned long b ) { v[0] = b&1; }
-template<> inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( Ulong b ) { v[0] = (int) b&1; }
-template<> inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( Slong b ) { v[0] = (int) b&1; }
+template<> HD inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( bool b ) { v[0] = b; }
+template<> HD inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( signed char b ) { v[0] = b&1; }
+template<> HD inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned char b ) { v[0] = b&1; }
+template<> HD inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( signed short b ) { v[0] = b&1; }
+template<> HD inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned short b ) { v[0] = b&1; }
+template<> HD inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( signed int b ) { v[0] = b&1; }
+template<> HD inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned int b ) { v[0] = b&1; }
+template<> HD inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( signed long b ) { v[0] = b&1; }
+template<> HD inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned long b ) { v[0] = b&1; }
+template<> HD inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( Ulong b ) { v[0] = (int) b&1; }
+template<> HD inline ac_fixed<1,1,false,AC_TRN,AC_WRAP>::ac_fixed( Slong b ) { v[0] = (int) b&1; }
 
-template<> inline ac_fixed<8,8,true,AC_TRN,AC_WRAP>::ac_fixed( bool b ) { v[0] = b; }
-template<> inline ac_fixed<8,8,false,AC_TRN,AC_WRAP>::ac_fixed( bool b ) { v[0] = b; }
-template<> inline ac_fixed<8,8,true,AC_TRN,AC_WRAP>::ac_fixed( signed char b ) { v[0] = b; }
-template<> inline ac_fixed<8,8,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned char b ) { v[0] = b; }
-template<> inline ac_fixed<8,8,true,AC_TRN,AC_WRAP>::ac_fixed( unsigned char b ) { v[0] = (signed char) b; }
-template<> inline ac_fixed<8,8,false,AC_TRN,AC_WRAP>::ac_fixed( signed char b ) { v[0] = (unsigned char) b; }
+template<> HD inline ac_fixed<8,8,true,AC_TRN,AC_WRAP>::ac_fixed( bool b ) { v[0] = b; }
+template<> HD inline ac_fixed<8,8,false,AC_TRN,AC_WRAP>::ac_fixed( bool b ) { v[0] = b; }
+template<> HD inline ac_fixed<8,8,true,AC_TRN,AC_WRAP>::ac_fixed( signed char b ) { v[0] = b; }
+template<> HD inline ac_fixed<8,8,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned char b ) { v[0] = b; }
+template<> HD inline ac_fixed<8,8,true,AC_TRN,AC_WRAP>::ac_fixed( unsigned char b ) { v[0] = (signed char) b; }
+template<> HD inline ac_fixed<8,8,false,AC_TRN,AC_WRAP>::ac_fixed( signed char b ) { v[0] = (unsigned char) b; }
 
-template<> inline ac_fixed<16,16,true,AC_TRN,AC_WRAP>::ac_fixed( bool b ) { v[0] = b; }
-template<> inline ac_fixed<16,16,false,AC_TRN,AC_WRAP>::ac_fixed( bool b ) { v[0] = b; }
-template<> inline ac_fixed<16,16,true,AC_TRN,AC_WRAP>::ac_fixed( signed char b ) { v[0] = b; }
-template<> inline ac_fixed<16,16,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned char b ) { v[0] = b; }
-template<> inline ac_fixed<16,16,true,AC_TRN,AC_WRAP>::ac_fixed( unsigned char b ) { v[0] = b; }
-template<> inline ac_fixed<16,16,false,AC_TRN,AC_WRAP>::ac_fixed( signed char b ) { v[0] = (unsigned short) b; }
-template<> inline ac_fixed<16,16,true,AC_TRN,AC_WRAP>::ac_fixed( signed short b ) { v[0] = b; }
-template<> inline ac_fixed<16,16,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned short b ) { v[0] = b; }
-template<> inline ac_fixed<16,16,true,AC_TRN,AC_WRAP>::ac_fixed( unsigned short b ) { v[0] = (signed short) b; }
-template<> inline ac_fixed<16,16,false,AC_TRN,AC_WRAP>::ac_fixed( signed short b ) { v[0] = (unsigned short) b; }
+template<> HD inline ac_fixed<16,16,true,AC_TRN,AC_WRAP>::ac_fixed( bool b ) { v[0] = b; }
+template<> HD inline ac_fixed<16,16,false,AC_TRN,AC_WRAP>::ac_fixed( bool b ) { v[0] = b; }
+template<> HD inline ac_fixed<16,16,true,AC_TRN,AC_WRAP>::ac_fixed( signed char b ) { v[0] = b; }
+template<> HD inline ac_fixed<16,16,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned char b ) { v[0] = b; }
+template<> HD inline ac_fixed<16,16,true,AC_TRN,AC_WRAP>::ac_fixed( unsigned char b ) { v[0] = b; }
+template<> HD inline ac_fixed<16,16,false,AC_TRN,AC_WRAP>::ac_fixed( signed char b ) { v[0] = (unsigned short) b; }
+template<> HD inline ac_fixed<16,16,true,AC_TRN,AC_WRAP>::ac_fixed( signed short b ) { v[0] = b; }
+template<> HD inline ac_fixed<16,16,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned short b ) { v[0] = b; }
+template<> HD inline ac_fixed<16,16,true,AC_TRN,AC_WRAP>::ac_fixed( unsigned short b ) { v[0] = (signed short) b; }
+template<> HD inline ac_fixed<16,16,false,AC_TRN,AC_WRAP>::ac_fixed( signed short b ) { v[0] = (unsigned short) b; }
 
-template<> inline ac_fixed<32,32,true,AC_TRN,AC_WRAP>::ac_fixed( signed int b ) { v[0] = b; }
-template<> inline ac_fixed<32,32,true,AC_TRN,AC_WRAP>::ac_fixed( unsigned int b ) { v[0] = b; }
-template<> inline ac_fixed<32,32,false,AC_TRN,AC_WRAP>::ac_fixed( signed int b ) { v[0] = b; v[1] = 0;}
-template<> inline ac_fixed<32,32,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned int b ) { v[0] = b; v[1] = 0;}
+template<> HD inline ac_fixed<32,32,true,AC_TRN,AC_WRAP>::ac_fixed( signed int b ) { v[0] = b; }
+template<> HD inline ac_fixed<32,32,true,AC_TRN,AC_WRAP>::ac_fixed( unsigned int b ) { v[0] = b; }
+template<> HD inline ac_fixed<32,32,false,AC_TRN,AC_WRAP>::ac_fixed( signed int b ) { v[0] = b; v[1] = 0;}
+template<> HD inline ac_fixed<32,32,false,AC_TRN,AC_WRAP>::ac_fixed( unsigned int b ) { v[0] = b; v[1] = 0;}
 
-template<> inline ac_fixed<32,32,true,AC_TRN,AC_WRAP>::ac_fixed( Slong b ) { v[0] = (int) b; }
-template<> inline ac_fixed<32,32,true,AC_TRN,AC_WRAP>::ac_fixed( Ulong b ) { v[0] = (int) b; }
-template<> inline ac_fixed<32,32,false,AC_TRN,AC_WRAP>::ac_fixed( Slong b ) { v[0] = (int) b; v[1] = 0;}
-template<> inline ac_fixed<32,32,false,AC_TRN,AC_WRAP>::ac_fixed( Ulong b ) { v[0] = (int) b; v[1] = 0;}
+template<> HD inline ac_fixed<32,32,true,AC_TRN,AC_WRAP>::ac_fixed( Slong b ) { v[0] = (int) b; }
+template<> HD inline ac_fixed<32,32,true,AC_TRN,AC_WRAP>::ac_fixed( Ulong b ) { v[0] = (int) b; }
+template<> HD inline ac_fixed<32,32,false,AC_TRN,AC_WRAP>::ac_fixed( Slong b ) { v[0] = (int) b; v[1] = 0;}
+template<> HD inline ac_fixed<32,32,false,AC_TRN,AC_WRAP>::ac_fixed( Ulong b ) { v[0] = (int) b; v[1] = 0;}
 
-template<> inline ac_fixed<64,64,true,AC_TRN,AC_WRAP>::ac_fixed( Slong b ) { v[0] = (int) b; v[1] = (int) (b >> 32); }
-template<> inline ac_fixed<64,64,true,AC_TRN,AC_WRAP>::ac_fixed( Ulong b ) { v[0] = (int) b; v[1] = (int) (b >> 32);}
-template<> inline ac_fixed<64,64,false,AC_TRN,AC_WRAP>::ac_fixed( Slong b ) { v[0] = (int) b; v[1] = (int) ((Ulong) b >> 32); v[2] = 0; }
-template<> inline ac_fixed<64,64,false,AC_TRN,AC_WRAP>::ac_fixed( Ulong b ) { v[0] = (int) b; v[1] = (int) (b >> 32); v[2] = 0; }
+template<> HD inline ac_fixed<64,64,true,AC_TRN,AC_WRAP>::ac_fixed( Slong b ) { v[0] = (int) b; v[1] = (int) (b >> 32); }
+template<> HD inline ac_fixed<64,64,true,AC_TRN,AC_WRAP>::ac_fixed( Ulong b ) { v[0] = (int) b; v[1] = (int) (b >> 32);}
+template<> HD inline ac_fixed<64,64,false,AC_TRN,AC_WRAP>::ac_fixed( Slong b ) { v[0] = (int) b; v[1] = (int) ((Ulong) b >> 32); v[2] = 0; }
+template<> HD inline ac_fixed<64,64,false,AC_TRN,AC_WRAP>::ac_fixed( Ulong b ) { v[0] = (int) b; v[1] = (int) (b >> 32); v[2] = 0; }
 
 
 // Stream --------------------------------------------------------------------
 
 template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O>
-inline std::ostream& operator << (std::ostream &os, const ac_fixed<W,I,S,Q,O> &x) {
+HD inline std::ostream& operator << (std::ostream &os, const ac_fixed<W,I,S,Q,O> &x) {
 #ifndef __SYNTHESIS__
   if ((os.flags() & std::ios::hex) != 0) {
     os << x.to_string(AC_HEX);
@@ -1225,39 +1248,39 @@ inline std::ostream& operator << (std::ostream &os, const ac_fixed<W,I,S,Q,O> &x
 
 #define FX_BIN_OP_WITH_INT_2I(BIN_OP, C_TYPE, WI, SI)  \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O> \
-  inline ac_fixed<W,I,S,Q,O> operator BIN_OP ( const ac_fixed<W,I,S,Q,O> &op, C_TYPE i_op) {  \
+  HD inline ac_fixed<W,I,S,Q,O> operator BIN_OP ( const ac_fixed<W,I,S,Q,O> &op, C_TYPE i_op) {  \
     return op.operator BIN_OP (ac_int<WI,SI>(i_op));  \
   }
 
 #define FX_BIN_OP_WITH_INT(BIN_OP, C_TYPE, WI, SI, RTYPE)  \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O> \
-  inline typename ac_fixed<WI,WI,SI>::template rt<W,I,S>::RTYPE operator BIN_OP ( C_TYPE i_op, const ac_fixed<W,I,S,Q,O> &op) {  \
+  HD inline typename ac_fixed<WI,WI,SI>::template rt<W,I,S>::RTYPE operator BIN_OP ( C_TYPE i_op, const ac_fixed<W,I,S,Q,O> &op) {  \
     return ac_fixed<WI,WI,SI>(i_op).operator BIN_OP (op);  \
   } \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O> \
-  inline typename ac_fixed<W,I,S>::template rt<WI,WI,SI>::RTYPE operator BIN_OP ( const ac_fixed<W,I,S,Q,O> &op, C_TYPE i_op) {  \
+  HD inline typename ac_fixed<W,I,S>::template rt<WI,WI,SI>::RTYPE operator BIN_OP ( const ac_fixed<W,I,S,Q,O> &op, C_TYPE i_op) {  \
     return op.operator BIN_OP (ac_fixed<WI,WI,SI>(i_op));  \
   }
 
 #define FX_REL_OP_WITH_INT(REL_OP, C_TYPE, W2, S2)  \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O> \
-  inline bool operator REL_OP ( const ac_fixed<W,I,S,Q,O> &op, C_TYPE op2) {  \
+  HD inline bool operator REL_OP ( const ac_fixed<W,I,S,Q,O> &op, C_TYPE op2) {  \
     return op.operator REL_OP (ac_fixed<W2,W2,S2>(op2));  \
   }  \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O> \
-  inline bool operator REL_OP ( C_TYPE op2, const ac_fixed<W,I,S,Q,O> &op) {  \
+  HD inline bool operator REL_OP ( C_TYPE op2, const ac_fixed<W,I,S,Q,O> &op) {  \
     return ac_fixed<W2,W2,S2>(op2).operator REL_OP (op);  \
   }
 
 #define FX_ASSIGN_OP_WITH_INT_2(ASSIGN_OP, C_TYPE, W2, S2)  \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O> \
-  inline ac_fixed<W,I,S,Q,O> &operator ASSIGN_OP ( ac_fixed<W,I,S,Q,O> &op, C_TYPE op2) {  \
+  HD inline ac_fixed<W,I,S,Q,O> &operator ASSIGN_OP ( ac_fixed<W,I,S,Q,O> &op, C_TYPE op2) {  \
     return op.operator ASSIGN_OP (ac_fixed<W2,W2,S2>(op2));  \
   }
 
 #define FX_ASSIGN_OP_WITH_INT_2I(ASSIGN_OP, C_TYPE, W2, S2)  \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O> \
-  inline ac_fixed<W,I,S> operator ASSIGN_OP ( ac_fixed<W,I,S,Q,O> &op, C_TYPE op2) {  \
+  HD inline ac_fixed<W,I,S> operator ASSIGN_OP ( ac_fixed<W,I,S,Q,O> &op, C_TYPE op2) {  \
     return op.operator ASSIGN_OP (ac_int<W2,S2>(op2));  \
   }
 
@@ -1319,13 +1342,13 @@ namespace ac {
 
 #define FX_BIN_OP_WITH_AC_INT_1(BIN_OP, RTYPE)  \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O, int WI, bool SI> \
-  inline typename ac_fixed<WI,WI,SI>::template rt<W,I,S>::RTYPE operator BIN_OP ( const ac_int<WI,SI> &i_op, const ac_fixed<W,I,S,Q,O> &op) {  \
+  HD inline typename ac_fixed<WI,WI,SI>::template rt<W,I,S>::RTYPE operator BIN_OP ( const ac_int<WI,SI> &i_op, const ac_fixed<W,I,S,Q,O> &op) {  \
     return ac_fixed<WI,WI,SI>(i_op).operator BIN_OP (op);  \
   }
 
 #define FX_BIN_OP_WITH_AC_INT_2(BIN_OP, RTYPE)  \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O, int WI, bool SI> \
-  inline typename ac_fixed<W,I,S>::template rt<WI,WI,SI>::RTYPE operator BIN_OP ( const ac_fixed<W,I,S,Q,O> &op, const ac_int<WI,SI> &i_op) {  \
+  HD inline typename ac_fixed<W,I,S>::template rt<WI,WI,SI>::RTYPE operator BIN_OP ( const ac_fixed<W,I,S,Q,O> &op, const ac_int<WI,SI> &i_op) {  \
     return op.operator BIN_OP (ac_fixed<WI,WI,SI>(i_op));  \
   }
 
@@ -1335,21 +1358,21 @@ namespace ac {
 
 #define FX_REL_OP_WITH_AC_INT(REL_OP)  \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O, int WI, bool SI> \
-  inline bool operator REL_OP ( const ac_fixed<W,I,S,Q,O> &op, const ac_int<WI,SI> &op2) {  \
+  HD inline bool operator REL_OP ( const ac_fixed<W,I,S,Q,O> &op, const ac_int<WI,SI> &op2) {  \
     return op.operator REL_OP (ac_fixed<WI,WI,SI>(op2));  \
   }  \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O, int WI, bool SI> \
-  inline bool operator REL_OP ( ac_int<WI,SI> &op2, const ac_fixed<W,I,S,Q,O> &op) {  \
+  HD inline bool operator REL_OP ( ac_int<WI,SI> &op2, const ac_fixed<W,I,S,Q,O> &op) {  \
     return ac_fixed<WI,WI,SI>(op2).operator REL_OP (op);  \
   }
 
 #define FX_ASSIGN_OP_WITH_AC_INT(ASSIGN_OP)  \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O, int WI, bool SI> \
-  inline ac_fixed<W,I,S,Q,O> &operator ASSIGN_OP ( ac_fixed<W,I,S,Q,O> &op, const ac_int<WI,SI> &op2) {  \
+  HD inline ac_fixed<W,I,S,Q,O> &operator ASSIGN_OP ( ac_fixed<W,I,S,Q,O> &op, const ac_int<WI,SI> &op2) {  \
     return op.operator ASSIGN_OP (ac_fixed<WI,WI,SI>(op2));  \
   }  \
   template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O, int WI, bool SI> \
-  inline ac_int<WI,SI> &operator ASSIGN_OP ( ac_int<WI,SI> &op, const ac_fixed<W,I,S,Q,O> &op2) {  \
+  HD inline ac_int<WI,SI> &operator ASSIGN_OP ( ac_int<WI,SI> &op, const ac_fixed<W,I,S,Q,O> &op2) {  \
     return op.operator ASSIGN_OP (op2.to_ac_int());  \
   }
 
@@ -1386,27 +1409,27 @@ namespace ac {
 
     // Relational Operators with double --------------------------------------
     template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O>
-    inline bool operator == ( double op, const ac_fixed<W,I,S,Q,O> &op2) {
+    HD inline bool operator == ( double op, const ac_fixed<W,I,S,Q,O> &op2) {
       return op2.operator == (op);
     }
     template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O>
-    inline bool operator != ( double op, const ac_fixed<W,I,S,Q,O> &op2) {
+    HD inline bool operator != ( double op, const ac_fixed<W,I,S,Q,O> &op2) {
       return op2.operator != (op);
     }
     template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O>
-    inline bool operator > ( double op, const ac_fixed<W,I,S,Q,O> &op2) {
+    HD inline bool operator > ( double op, const ac_fixed<W,I,S,Q,O> &op2) {
       return op2.operator < (op);
     }
     template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O>
-    inline bool operator < ( double op, const ac_fixed<W,I,S,Q,O> &op2) {
+    HD inline bool operator < ( double op, const ac_fixed<W,I,S,Q,O> &op2) {
       return op2.operator > (op);
     }
     template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O>
-    inline bool operator <= ( double op, const ac_fixed<W,I,S,Q,O> &op2) {
+    HD inline bool operator <= ( double op, const ac_fixed<W,I,S,Q,O> &op2) {
       return op2.operator >= (op);
     }
     template<int W, int I, bool S, ac_q_mode Q, ac_o_mode O>
-    inline bool operator >= ( double op, const ac_fixed<W,I,S,Q,O> &op2) {
+    HD inline bool operator >= ( double op, const ac_fixed<W,I,S,Q,O> &op2) {
       return op2.operator <= (op);
     }
     // -------------------------------------- End of Relational Operators with double
@@ -1431,7 +1454,7 @@ using namespace ac::ops_with_other_types;
 
 // Global templatized functions for easy initialization to special values
 template<ac_special_val V, int W, int I, bool S, ac_q_mode Q, ac_o_mode O>
-inline ac_fixed<W,I,S,Q,O> value(ac_fixed<W,I,S,Q,O>) {
+HD inline ac_fixed<W,I,S,Q,O> value(ac_fixed<W,I,S,Q,O>) {
   ac_fixed<W,I,S> r;
   return r.template set_val<V>();
 }
@@ -1440,7 +1463,7 @@ namespace ac {
 // PUBLIC FUNCTIONS
 // function to initialize (or uninitialize) arrays
   template<ac_special_val V, int W, int I, bool S, ac_q_mode Q, ac_o_mode O>
-  inline bool init_array(ac_fixed<W,I,S,Q,O> *a, int n) {
+  HD inline bool init_array(ac_fixed<W,I,S,Q,O> *a, int n) {
     ac_fixed<W,I,S> t;
     t.template set_val<V>();
     for(int i=0; i < n; i++)
@@ -1448,7 +1471,7 @@ namespace ac {
     return true;
   }
 
-  inline ac_fixed<54,2,true> frexp_d(double d, ac_int<11,true> &exp) {
+  HD inline ac_fixed<54,2,true> frexp_d(double d, ac_int<11,true> &exp) {
     enum {Min_Exp = -1022, Max_Exp = 1023, Mant_W = 52, Denorm_Min_Exp = Min_Exp - Mant_W};
     if(!d) {
       exp = 0;
@@ -1466,7 +1489,7 @@ namespace ac {
     r.set_slc(0, f_i);
     return r;
   }
-  inline ac_fixed<25,2,true> frexp_f(float f, ac_int<8,true> &exp) {
+  HD inline ac_fixed<25,2,true> frexp_f(float f, ac_int<8,true> &exp) {
     enum {Min_Exp = -126, Max_Exp = 127, Mant_W = 23, Denorm_Min_Exp = Min_Exp - Mant_W};
     if(!f) {
       exp = 0;
@@ -1485,7 +1508,7 @@ namespace ac {
     return r;
   }
 
-  inline ac_fixed<53,1,false> frexp_sm_d(double d, ac_int<11,true> &exp, bool &sign) {
+  HD inline ac_fixed<53,1,false> frexp_sm_d(double d, ac_int<11,true> &exp, bool &sign) {
     enum {Min_Exp = -1022, Max_Exp = 1023, Mant_W = 52, Denorm_Min_Exp = Min_Exp - Mant_W};
     if(!d) {
       exp = 0;
@@ -1506,7 +1529,7 @@ namespace ac {
     sign = s;
     return r;
   }
-  inline ac_fixed<24,1,false> frexp_sm_f(float f, ac_int<8,true> &exp, bool &sign) {
+  HD inline ac_fixed<24,1,false> frexp_sm_f(float f, ac_int<8,true> &exp, bool &sign) {
     enum {Min_Exp = -126, Max_Exp = 127, Mant_W = 23, Denorm_Min_Exp = Min_Exp - Mant_W};
     if(!f) {
       exp = 0;

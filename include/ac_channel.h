@@ -40,6 +40,29 @@
 #ifndef __AC_CHANNEL_H
 #define __AC_CHANNEL_H
 
+#if defined(__CUDACC__)
+  #ifndef EM_DEV
+  #define EM_DEV __device__
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM __device__ inline const
+  #endif
+  #ifndef HD
+  #define HD __host__ __device__
+  #endif
+#else
+  #ifndef EM_DEV
+  #define EM_DEV
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM inline constexpr
+  #endif
+  #ifndef HD
+  #define HD
+  #endif
+#endif
+
+
 #ifndef __cplusplus
 # error C++ is required to include this header file
 #endif
@@ -87,7 +110,7 @@ struct ac_channel_exception {
     no_num_free_in_connections,
     no_output_empty_in_connections
   };
-  static inline const char *msg(const code &code_) {
+  static HD inline const char *msg(const code &code_) {
       static const char *const s[] = {
           "Read from empty channel",
           "fifo not empty when reset",
@@ -157,7 +180,7 @@ public:
 private:
 # ifndef AC_CHANNEL_ASSERT
 #   define AC_CHANNEL_ASSERT(cond, code) ac_assert(cond, __FILE__, __LINE__, code)
-    static inline void ac_assert(bool condition, const char *file, int line, const ac_channel_exception::code &code) {
+    static HD inline void ac_assert(bool condition, const char *file, int line, const ac_channel_exception::code &code) {
 #     ifndef AC_USER_DEFINED_ASSERT
         if(!condition) {
           const ac_exception e(file, line, code, ac_channel_exception::msg(code));
@@ -212,7 +235,7 @@ public:
 
       ~fifo_ac_channel() {}
 
-      static inline fifo_type ftype() { return fifo_ac_channel_type; }
+      static HD inline fifo_type ftype() { return fifo_ac_channel_type; }
 
       fifo_type get_fifo_type() const { return ftype(); }
 
@@ -256,7 +279,7 @@ public:
 
       ~fifo_sc_fifo() {}
 
-      static inline fifo_type ftype() { return fifo_sc_fifo_type; }
+      static HD inline fifo_type ftype() { return fifo_sc_fifo_type; }
 
       fifo_type get_fifo_type() const { return ftype(); }
 
@@ -292,7 +315,7 @@ private:
       Connections::Out<T> *fifo_out;
 
       ~fifo_connections() {}
-      static inline fifo_type ftype() { return fifo_connections_type; }
+      static HD inline fifo_type ftype() { return fifo_connections_type; }
       fifo_type get_fifo_type() const { return ftype(); }
 
       T read() { return fifo_in->Pop(); }
@@ -333,7 +356,7 @@ private:
       Connections::SyncOut     *sync_out;
 
       ~fifo_connections_sync() {}
-      static inline fifo_type ftype() { return fifo_connections_sync_type; }
+      static HD inline fifo_type ftype() { return fifo_connections_sync_type; }
       fifo_type get_fifo_type() const { return ftype(); }
 
       bool read() { sync_in->sync_in(); return true; }
@@ -399,24 +422,24 @@ private:
     fifo(int init, T val) : f(0), rSz(init), rVal(val), size_call_count(0) { get_fifo<fifo_ac_channel>(); }
     ~fifo() { delete f; }
 
-    inline T read() { return f->read(); }
-    inline bool nb_read(T& t) { return f->nb_read(t); }
+    HD inline T read() { return f->read(); }
+    HD inline bool nb_read(T& t) { return f->nb_read(t); }
 
-    inline void write(const T& t) { f->write(t); }
-    inline bool nb_write(T& t) { return f->nb_write(t); }
+    HD inline void write(const T& t) { f->write(t); }
+    HD inline bool nb_write(T& t) { return f->nb_write(t); }
 
-    inline bool empty() { return f->empty(); }
-    inline bool available(unsigned int k) const { return f->available(k); }
-    inline unsigned int size() const { return f->size(); }
-    inline unsigned int num_free() const { return f->num_free(); }
+    HD inline bool empty() { return f->empty(); }
+    HD inline bool available(unsigned int k) const { return f->available(k); }
+    HD inline unsigned int size() const { return f->size(); }
+    HD inline unsigned int num_free() const { return f->num_free(); }
 
-    inline void reset() {
+    HD inline void reset() {
       f->reset();
       for (int i=0; i<(int)rSz; i++)
         write(rVal);
     }
 
-    inline const T &operator[](unsigned int pos) const { return f->operator_sb(pos, rVal); }
+    HD inline const T &operator[](unsigned int pos) const { return f->operator_sb(pos, rVal); }
 
     void incr_size_call_count() { ++size_call_count; }
     int get_size_call_count() {
@@ -474,7 +497,7 @@ ac_channel<T>::ac_channel(int init, T val) : chan(init, val)
 }
 
 template<class T>
-inline std::ostream& operator<< (std::ostream& os, ac_channel<T> &a)
+HD inline std::ostream& operator<< (std::ostream& os, ac_channel<T> &a)
 {
   for (unsigned int i=0; i<a.size(); i++) {
     if (i > 0) os << " ";

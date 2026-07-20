@@ -38,6 +38,29 @@
 #ifndef __AC_FLOAT_H
 #define __AC_FLOAT_H
 
+#if defined(__CUDACC__)
+  #ifndef EM_DEV
+  #define EM_DEV __device__
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM __device__ inline const
+  #endif
+  #ifndef HD
+  #define HD __host__ __device__
+  #endif
+#else
+  #ifndef EM_DEV
+  #define EM_DEV
+  #endif
+  #ifndef EM_ROM
+  #define EM_ROM inline constexpr
+  #endif
+  #ifndef HD
+  #define HD
+  #endif
+#endif
+
+
 #include <ac_fixed.h>
 
 #ifndef __SYNTHESIS__
@@ -107,8 +130,8 @@ namespace ac_private {
   };
   // specializations after definition of ac_float
 
-  inline ac_float_cdouble_t double_to_ac_float(double d);
-  inline ac_float_cfloat_t float_to_ac_float(float f);
+  HD inline ac_float_cdouble_t double_to_ac_float(double d);
+  HD inline ac_float_cfloat_t float_to_ac_float(float f);
 }
 
 //////////////////////////////////////////////////////////////////////////////
@@ -128,7 +151,7 @@ public:
   void set_exp(const ac_int<E,true> &exp) { if(E) e = exp; }
 
 private:
-  inline bool is_neg() const { return m < 0; }   // is_neg would be more efficient
+  HD inline bool is_neg() const { return m < 0; }   // is_neg would be more efficient
 
   enum {NZ_E = !!E, MIN_EXP = -(NZ_E << (E-NZ_E)), MAX_EXP = (1 << (E-NZ_E))-1};
 
@@ -436,38 +459,38 @@ public:
     *this = ac_fixed<WI,WI,SI>(op);
   }
 
-  inline ac_float( bool b ) { *this = (ac_int<1,false>) b; }
-  inline ac_float( char b ) { *this = (ac_int<8,true>) b; }
-  inline ac_float( signed char b ) { *this = (ac_int<8,true>) b; }
-  inline ac_float( unsigned char b ) { *this = (ac_int<8,false>) b; }
-  inline ac_float( signed short b ) { *this = (ac_int<16,true>) b; }
-  inline ac_float( unsigned short b ) { *this = (ac_int<16,false>) b; }
-  inline ac_float( signed int b ) { *this = (ac_int<32,true>) b; }
-  inline ac_float( unsigned int b ) { *this = (ac_int<32,false>) b; }
-  inline ac_float( signed long b ) { *this = (ac_int<ac_private::long_w,true>) b; }
-  inline ac_float( unsigned long b ) { *this = (ac_int<ac_private::long_w,false>) b; }
-  inline ac_float( Slong b ) { *this = (ac_int<64,true>) b; }
-  inline ac_float( Ulong b ) { *this = (ac_int<64,false>) b; }
+  HD inline ac_float( bool b ) { *this = (ac_int<1,false>) b; }
+  HD inline ac_float( char b ) { *this = (ac_int<8,true>) b; }
+  HD inline ac_float( signed char b ) { *this = (ac_int<8,true>) b; }
+  HD inline ac_float( unsigned char b ) { *this = (ac_int<8,false>) b; }
+  HD inline ac_float( signed short b ) { *this = (ac_int<16,true>) b; }
+  HD inline ac_float( unsigned short b ) { *this = (ac_int<16,false>) b; }
+  HD inline ac_float( signed int b ) { *this = (ac_int<32,true>) b; }
+  HD inline ac_float( unsigned int b ) { *this = (ac_int<32,false>) b; }
+  HD inline ac_float( signed long b ) { *this = (ac_int<ac_private::long_w,true>) b; }
+  HD inline ac_float( unsigned long b ) { *this = (ac_int<ac_private::long_w,false>) b; }
+  HD inline ac_float( Slong b ) { *this = (ac_int<64,true>) b; }
+  HD inline ac_float( Ulong b ) { *this = (ac_int<64,false>) b; }
 
   // Explicit conversion functions to ac_int and ac_fixed
-  inline typename rt_unary::to_ac_fixed_t to_ac_fixed() const {
+  HD inline typename rt_unary::to_ac_fixed_t to_ac_fixed() const {
     typename rt_unary::to_ac_fixed_t r = m;
     r <<= e;
     return r;
   }
-  inline typename rt_unary::to_ac_int_t to_ac_int() const {
+  HD inline typename rt_unary::to_ac_int_t to_ac_int() const {
     return to_ac_fixed().to_ac_int();
   }
 
   // Explicit conversion functions to C built-in types -------------
-  inline int to_int() const { return to_ac_int().to_int(); }
-  inline unsigned to_uint() const { return to_ac_int().to_uint(); }
-  inline long to_long() const { return (signed long) to_ac_int().to_int64(); }
-  inline unsigned long to_ulong() const { return (unsigned long) to_ac_int().to_uint64(); }
-  inline Slong to_int64() const { return to_ac_int().to_int64(); }
-  inline Ulong to_uint64() const { return to_ac_int().to_uint64(); }
-  inline float to_float() const { return ldexpf(m.to_double(), exp()); }
-  inline double to_double() const { return ldexp(m.to_double(), exp()); }
+  HD inline int to_int() const { return to_ac_int().to_int(); }
+  HD inline unsigned to_uint() const { return to_ac_int().to_uint(); }
+  HD inline long to_long() const { return (signed long) to_ac_int().to_int64(); }
+  HD inline unsigned long to_ulong() const { return (unsigned long) to_ac_int().to_uint64(); }
+  HD inline Slong to_int64() const { return to_ac_int().to_int64(); }
+  HD inline Ulong to_uint64() const { return to_ac_int().to_uint64(); }
+  HD inline float to_float() const { return ldexpf(m.to_double(), exp()); }
+  HD inline double to_double() const { return ldexp(m.to_double(), exp()); }
 
   const ac_fixed<W,I,S> mantissa() const { return m; }
   const ac_int<E,true> exp() const { return e; }
@@ -773,7 +796,7 @@ public:
     return !operator > (f);
   }
 
-  inline std::string to_string(ac_base_mode base_rep, bool sign_mag = false, bool hw=true) const {
+  HD inline std::string to_string(ac_base_mode base_rep, bool sign_mag = false, bool hw=true) const {
     // TODO: printing decimal with exponent
     if(!hw) {
       ac_fixed<W,0,S> mantissa;
@@ -797,7 +820,7 @@ public:
     }
   }
 
-  inline static std::string type_name() {
+  HD inline static std::string type_name() {
     const char *tf[] = {"false", "true" };
     const char *q[] = {"AC_TRN", "AC_RND", "AC_TRN_ZERO", "AC_RND_ZERO", "AC_RND_INF", "AC_RND_MIN_INF", "AC_RND_CONV" };
     std::string r = "ac_float<";
@@ -812,7 +835,7 @@ public:
   }
 
   template<ac_special_val V>
-  inline ac_float &set_val() {
+  HD inline ac_float &set_val() {
     m.template set_val<V>();
     if(V == AC_VAL_MIN)
       e.template set_val<AC_VAL_MAX>();
@@ -835,7 +858,7 @@ namespace ac_private {
     return nan;
   }
 
-  inline ac_float_cdouble_t double_to_ac_float(double d) {
+  HD inline ac_float_cdouble_t double_to_ac_float(double d) {
     typedef ac_float_cdouble_t r_t;
 #ifndef __SYNTHESIS__
     bool inf;
@@ -850,7 +873,7 @@ namespace ac_private {
     return r_t(mant, exp, false);
   }
 
-  inline ac_float_cfloat_t float_to_ac_float(float f) {
+  HD inline ac_float_cfloat_t float_to_ac_float(float f) {
     typedef ac_float_cfloat_t r_t;
 #ifndef __SYNTHESIS__
     bool inf;
@@ -958,7 +981,7 @@ namespace ac_private {
 
 #ifndef __SYNTHESIS__
 template<AC_FL_T()>
-inline std::ostream& operator << (std::ostream &os, const AC_FL() &x) {
+HD inline std::ostream& operator << (std::ostream &os, const AC_FL() &x) {
   os << x.to_string(AC_DEC);
   return os;
 }
@@ -966,31 +989,31 @@ inline std::ostream& operator << (std::ostream &os, const AC_FL() &x) {
 
 #define FL_BIN_OP_WITH_CTYPE(BIN_OP, C_TYPE, RTYPE)  \
   template< AC_FL_T() > \
-  inline typename AC_FL()::template rt_T2<C_TYPE>::RTYPE operator BIN_OP ( C_TYPE c_op, const AC_FL() &op) {  \
+  HD inline typename AC_FL()::template rt_T2<C_TYPE>::RTYPE operator BIN_OP ( C_TYPE c_op, const AC_FL() &op) {  \
     typedef typename ac::template ac_float_represent<C_TYPE>::type fl2_t; \
     return fl2_t(c_op).operator BIN_OP (op);  \
   } \
   template< AC_FL_T() > \
-  inline typename AC_FL()::template rt_T<C_TYPE>::RTYPE operator BIN_OP ( const AC_FL() &op, C_TYPE c_op) {  \
+  HD inline typename AC_FL()::template rt_T<C_TYPE>::RTYPE operator BIN_OP ( const AC_FL() &op, C_TYPE c_op) {  \
     typedef typename ac::template ac_float_represent<C_TYPE>::type fl2_t; \
     return op.operator BIN_OP (fl2_t(c_op));  \
   }
 
 #define FL_REL_OP_WITH_CTYPE(REL_OP, C_TYPE)  \
   template< AC_FL_T() > \
-  inline bool operator REL_OP ( const AC_FL() &op, C_TYPE op2) {  \
+  HD inline bool operator REL_OP ( const AC_FL() &op, C_TYPE op2) {  \
     typedef typename ac::template ac_float_represent<C_TYPE>::type fl2_t; \
     return op.operator REL_OP (fl2_t(op2));  \
   }  \
   template< AC_FL_T() > \
-  inline bool operator REL_OP ( C_TYPE op2, const AC_FL() &op) {  \
+  HD inline bool operator REL_OP ( C_TYPE op2, const AC_FL() &op) {  \
     typedef typename ac::template ac_float_represent<C_TYPE>::type fl2_t; \
     return fl2_t(op2).operator REL_OP (op);  \
   }
 
 #define FL_ASSIGN_OP_WITH_CTYPE_2(ASSIGN_OP, C_TYPE)  \
   template< AC_FL_T() > \
-  inline AC_FL() &operator ASSIGN_OP ( AC_FL() &op, C_TYPE op2) {  \
+  HD inline AC_FL() &operator ASSIGN_OP ( AC_FL() &op, C_TYPE op2) {  \
     typedef typename ac::template ac_float_represent<C_TYPE>::type fl2_t; \
     return op.operator ASSIGN_OP (fl2_t(op2));  \
   }
@@ -1022,14 +1045,14 @@ inline std::ostream& operator << (std::ostream &os, const AC_FL() &x) {
 
 #define FL_SHIFT_OP_WITH_INT_CTYPE(BIN_OP, C_TYPE, RTYPE)  \
   template< AC_FL_T() > \
-  inline typename AC_FL()::template rt_i< ac_private::c_type_params<C_TYPE>::W, ac_private::c_type_params<C_TYPE>::S >::RTYPE operator BIN_OP ( const AC_FL() &op, C_TYPE i_op) {  \
+  HD inline typename AC_FL()::template rt_i< ac_private::c_type_params<C_TYPE>::W, ac_private::c_type_params<C_TYPE>::S >::RTYPE operator BIN_OP ( const AC_FL() &op, C_TYPE i_op) {  \
     typedef typename ac::template ac_int_represent<C_TYPE>::type i_t; \
     return op.operator BIN_OP (i_t(i_op));  \
   }
 
 #define FL_SHIFT_ASSIGN_OP_WITH_INT_CTYPE(ASSIGN_OP, C_TYPE)  \
   template< AC_FL_T() > \
-  inline AC_FL() &operator ASSIGN_OP ( AC_FL() &op, C_TYPE i_op) {  \
+  HD inline AC_FL() &operator ASSIGN_OP ( AC_FL() &op, C_TYPE i_op) {  \
     typedef typename ac::template ac_int_represent<C_TYPE>::type i_t; \
     return op.operator ASSIGN_OP (i_t(i_op));  \
   }
@@ -1067,14 +1090,14 @@ inline std::ostream& operator << (std::ostream &os, const AC_FL() &x) {
 
 #define FL_BIN_OP_WITH_AC_INT_1(BIN_OP, RTYPE)  \
   template< AC_FL_T(), int WI, bool SI> \
-  inline typename AC_FL()::template rt_T2< ac_int<WI,SI> >::RTYPE operator BIN_OP ( const ac_int<WI,SI> &i_op, const AC_FL() &op) {  \
+  HD inline typename AC_FL()::template rt_T2< ac_int<WI,SI> >::RTYPE operator BIN_OP ( const ac_int<WI,SI> &i_op, const AC_FL() &op) {  \
     typedef typename ac::template ac_float_represent< ac_int<WI,SI> >::type fl2_t; \
     return fl2_t(i_op).operator BIN_OP (op);  \
   }
 
 #define FL_BIN_OP_WITH_AC_INT_2(BIN_OP, RTYPE)  \
   template< AC_FL_T(), int WI, bool SI> \
-  inline typename AC_FL()::template rt_T2< ac_int<WI,SI> >::RTYPE operator BIN_OP ( const AC_FL() &op, const ac_int<WI,SI> &i_op) {  \
+  HD inline typename AC_FL()::template rt_T2< ac_int<WI,SI> >::RTYPE operator BIN_OP ( const AC_FL() &op, const ac_int<WI,SI> &i_op) {  \
     typedef typename ac::template ac_float_represent< ac_int<WI,SI> >::type fl2_t; \
     return op.operator BIN_OP (fl2_t(i_op));  \
   }
@@ -1085,19 +1108,19 @@ inline std::ostream& operator << (std::ostream &os, const AC_FL() &x) {
 
 #define FL_REL_OP_WITH_AC_INT(REL_OP)  \
   template< AC_FL_T(), int WI, bool SI> \
-  inline bool operator REL_OP ( const AC_FL() &op, const ac_int<WI,SI> &op2) {  \
+  HD inline bool operator REL_OP ( const AC_FL() &op, const ac_int<WI,SI> &op2) {  \
     typedef typename ac::template ac_float_represent< ac_int<WI,SI> >::type fl2_t; \
     return op.operator REL_OP (fl2_t(op2));  \
   }  \
   template< AC_FL_T(), int WI, bool SI> \
-  inline bool operator REL_OP ( ac_int<WI,SI> &op2, const AC_FL() &op) {  \
+  HD inline bool operator REL_OP ( ac_int<WI,SI> &op2, const AC_FL() &op) {  \
     typedef typename ac::template ac_float_represent< ac_int<WI,SI> >::type fl2_t; \
     return fl2_t(op2).operator REL_OP (op);  \
   }
 
 #define FL_ASSIGN_OP_WITH_AC_INT(ASSIGN_OP)  \
   template< AC_FL_T(), int WI, bool SI> \
-  inline AC_FL() &operator ASSIGN_OP ( AC_FL() &op, const ac_int<WI,SI> &op2) {  \
+  HD inline AC_FL() &operator ASSIGN_OP ( AC_FL() &op, const ac_int<WI,SI> &op2) {  \
     typedef typename ac::template ac_float_represent< ac_int<WI,SI> >::type fl2_t; \
     return op.operator ASSIGN_OP (fl2_t(op2));  \
   }
@@ -1130,14 +1153,14 @@ inline std::ostream& operator << (std::ostream &os, const AC_FL() &x) {
 
 #define FL_BIN_OP_WITH_AC_FIXED_1(BIN_OP, RTYPE)  \
   template< AC_FL_T(), int WF, int IF, bool SF, ac_q_mode QF, ac_o_mode OF> \
-  inline typename AC_FL()::template rt_T2< ac_fixed<WF,IF,SF> >::RTYPE operator BIN_OP ( const ac_fixed<WF,IF,SF,QF,OF> &f_op, const AC_FL() &op) {  \
+  HD inline typename AC_FL()::template rt_T2< ac_fixed<WF,IF,SF> >::RTYPE operator BIN_OP ( const ac_fixed<WF,IF,SF,QF,OF> &f_op, const AC_FL() &op) {  \
     typedef typename ac::template ac_float_represent< ac_fixed<WF,IF,SF> >::type fl2_t; \
     return fl2_t(f_op).operator BIN_OP (op);  \
   }
 
 #define FL_BIN_OP_WITH_AC_FIXED_2(BIN_OP, RTYPE)  \
   template< AC_FL_T(), int WF, int IF, bool SF, ac_q_mode QF, ac_o_mode OF> \
-  inline typename AC_FL()::template rt_T2< ac_fixed<WF,IF,SF> >::RTYPE operator BIN_OP ( const AC_FL() &op, const ac_fixed<WF,IF,SF,QF,OF> &f_op) {  \
+  HD inline typename AC_FL()::template rt_T2< ac_fixed<WF,IF,SF> >::RTYPE operator BIN_OP ( const AC_FL() &op, const ac_fixed<WF,IF,SF,QF,OF> &f_op) {  \
     typedef typename ac::template ac_float_represent< ac_fixed<WF,IF,SF> >::type fl2_t; \
     return op.operator BIN_OP (fl2_t(f_op));  \
   }
@@ -1148,19 +1171,19 @@ inline std::ostream& operator << (std::ostream &os, const AC_FL() &x) {
 
 #define FL_REL_OP_WITH_AC_FIXED(REL_OP)  \
   template< AC_FL_T(), int WF, int IF, bool SF, ac_q_mode QF, ac_o_mode OF> \
-  inline bool operator REL_OP ( const AC_FL() &op, const ac_fixed<WF,IF,SF,QF,OF> &op2) {  \
+  HD inline bool operator REL_OP ( const AC_FL() &op, const ac_fixed<WF,IF,SF,QF,OF> &op2) {  \
     typedef typename ac::template ac_float_represent< ac_fixed<WF,IF,SF> >::type fl2_t; \
     return op.operator REL_OP (fl2_t(op2));  \
   }  \
   template< AC_FL_T(), int WF, int IF, bool SF, ac_q_mode QF, ac_o_mode OF> \
-  inline bool operator REL_OP ( ac_fixed<WF,IF,SF,QF,OF> &op2, const AC_FL() &op) {  \
+  HD inline bool operator REL_OP ( ac_fixed<WF,IF,SF,QF,OF> &op2, const AC_FL() &op) {  \
     typedef typename ac::template ac_float_represent< ac_fixed<WF,IF,SF> >::type fl2_t; \
     return fl2_t(op2).operator REL_OP (op);  \
   }
 
 #define FL_ASSIGN_OP_WITH_AC_FIXED(ASSIGN_OP)  \
   template< AC_FL_T(), int WF, int IF, bool SF, ac_q_mode QF, ac_o_mode OF> \
-  inline AC_FL() &operator ASSIGN_OP ( AC_FL() &op, const ac_fixed<WF,IF,SF,QF,OF> &op2) {  \
+  HD inline AC_FL() &operator ASSIGN_OP ( AC_FL() &op, const ac_fixed<WF,IF,SF,QF,OF> &op2) {  \
     typedef typename ac::template ac_float_represent< ac_fixed<WF,IF,SF> >::type fl2_t; \
     return op.operator ASSIGN_OP (fl2_t(op2));  \
   }
@@ -1190,7 +1213,7 @@ inline std::ostream& operator << (std::ostream &os, const AC_FL() &x) {
 
 // Global templatized functions for easy initialization to special values
 template<ac_special_val V, AC_FL_T()>
-inline AC_FL() value( AC_FL() ) {
+HD inline AC_FL() value( AC_FL() ) {
   AC_FL() r;
   return r.template set_val<V>();
 }
@@ -1198,7 +1221,7 @@ inline AC_FL() value( AC_FL() ) {
 namespace ac {
 // function to initialize (or uninitialize) arrays
   template<ac_special_val V, AC_FL_T() >
-  inline bool init_array( AC_FL() *a, int n) {
+  HD inline bool init_array( AC_FL() *a, int n) {
     AC_FL0() t;
     t.template set_val<V>();
     for(int i=0; i < n; i++)
