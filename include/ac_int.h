@@ -189,7 +189,7 @@ namespace ac_private {
   HD inline void ac_assert(bool condition, const char *file=0, int line=0, const char *msg=0) {
   #ifndef __SYNTHESIS__
     #ifndef AC_USER_DEFINED_ASSERT
-    #if !defined(__CUDA_ARCH__)
+    #if !defined(__CUDA_ARCH__) && !defined(__SYCL_DEVICE_ONLY__)
     if(!condition) {
       std::cerr << "Assert";
       if(file)
