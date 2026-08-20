@@ -733,7 +733,7 @@ namespace ac_private {
   }
 
   template <int N, int Nr>
-  void iv_neg(const int *op1, int *r) {
+  HD inline void iv_neg(const int *op1, int *r) {
     Slong l = 0;
     for(int k = 0; k < AC_MIN(N,Nr); k++) {
       l -= (Ulong) (unsigned) op1[k];
@@ -747,7 +747,7 @@ namespace ac_private {
   }
 
   template <int N, bool S, int Nr>
-  void iv_abs(const int *op1, int *r) {
+  HD inline void iv_abs(const int *op1, int *r) {
     if( S && op1[N-1] < 0) {
       iv_neg<N,Nr>(op1, r);
     } else {
@@ -757,7 +757,7 @@ namespace ac_private {
   }
 
   template<int N, int D, int Q, int R, typename sw2, typename uw2, typename sw4, typename uw4, int w1_length>
-  void iv_udiv(const sw2 *n, const sw2 *d, sw2 *q, sw2 *r) {
+  HD inline void iv_udiv(const sw2 *n, const sw2 *d, sw2 *q, sw2 *r) {
     const int w2_length = 2*w1_length;
     int d_msi;  // most significant int for d
     for(d_msi = D-1; d_msi > 0 && !d[d_msi]; d_msi--) {}
